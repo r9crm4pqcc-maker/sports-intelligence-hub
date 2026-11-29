@@ -2,7 +2,7 @@ import { COLOR_MAP } from "./colorology";
 /** User-supplied primary mappings. Broader correspondences are intentionally not randomised. */
 const COLOR_PRIMARY_BASE: Record<string, number | readonly number[]> = {
   red: 9, crimson: 1, black: 11, white: 11, blue: 4, navy: 4, green: 4,
-  yellow: 11, purple: 7, violet: 7, orange: 33, gold: 11, grey: [28, 1], gray: [28, 1],
+  yellow: 11, purple: 7, violet: 7, orange: 33/6, gold: 11, grey: [28, 1], gray: [28, 1],
   pink: 5, brown: 9, maroon: 4, indigo: 4, emerald: 4, magenta: 7, cyan: 7,
   // Cream follows the existing white/ivory 11 mapping; no separate code is assigned.
   azure: 8, bronze: 8, ivory: 11, cream: 11, beige: 1, bisque: 1, lime: 3, auburn: 5,
