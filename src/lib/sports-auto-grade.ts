@@ -38,3 +38,30 @@ export function gradeLocksWithScoreboard(locks: LockedPick[], events: EspnEvent[
 export function scoreboardUrl(espnPath: string, yyyymmdd: string): string {
   return `https://site.api.espn.com/apis/site/v2/sports/${espnPath}/scoreboard?dates=${yyyymmdd}&limit=1000`;
 }
+
+/**
+ * Scoreboard URLs needed to grade the open locks. ESPN groups games by its own (US) day, so each
+ * kickoff date is checked together with the day before. Each league/day pair is requested once.
+ */
+export function scoreboardRequestsFor(
+  locks: LockedPick[],
+  espnPathFor: (league: string) => string,
+): string[] {
+  const seen = new Set<string>();
+  for (const lock of locks) {
+    if (lock.graded) continue;
+    const path = espnPathFor(lock.league);
+    if (!path) continue;
+    const day = new Date(lock.kickoffIso);
+    if (!Number.isFinite(day.getTime())) continue;
+    for (const offset of [-1, 0]) {
+      const d = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() + offset));
+      const yyyymmdd = d.toISOString().slice(0, 10).replaceAll("-", "");
+      seen.add(`${path}|${yyyymmdd}`);
+    }
+  }
+  return [...seen].map(key => {
+    const [path, yyyymmdd] = key.split("|") as [string, string];
+    return scoreboardUrl(path, yyyymmdd);
+  });
+}
