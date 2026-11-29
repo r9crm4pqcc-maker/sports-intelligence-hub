@@ -51,7 +51,7 @@ export function decodeEntityLines(e: DecodeEntity, r: CycleRead | null): string[
   }
   for(const [label,key] of [["Fatal Attraction Dates","fatal"],["Challenging Dates","challenging"],["Soulmate Dates","soulmate"],["Beneficial Dates","beneficial"]] as const)
     out.push(`${label}: ${value(r=>r.matrix[key].join(", ") || "none in this date matrix")}`);
-  r?.matrix.today.forEach(t => out.push(`⚡ TONIGHT: ${t}`));
+  r?.matrix.today.forEach(t => out.push(`⚡ Game Date: ${t}`));
   return out;
 }
 
