@@ -1,4 +1,4 @@
-// Number compatibility matrix + Colorology.
+// number compatibility matrix + colorology.
 export type Rel = "friendly" | "neutral" | "enemy";
 interface Row { friendly: Record<number, number | null>; enemy: number[] }
 const f = (pairs: (number | [number, number])[]) =>
