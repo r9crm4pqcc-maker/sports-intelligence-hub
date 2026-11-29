@@ -20,7 +20,7 @@ import { useOverrides } from "@/lib/date-overrides";
 import { buildMatchBrief, type MatchBrief, type Tone, type BriefEntity } from "@/lib/sports-brief";
 import { buildStoryReading, type StoryReading } from "@/lib/sports-story-reading";
 import { blendStoryPick, storyPushOn } from "@/lib/sports-story-blend";
-import { cipherLine, type GematriaDecode, type GematriaSideRead } from "@/lib/sports-gematria";
+import { cipherLine, VENUE_ROLES, type GematriaDecode, type GematriaSideRead } from "@/lib/sports-gematria";
 import { decodeLearnedGematria } from "@/lib/learned-screenshot-signals";
 import { venueLocalHour, venueTimeZone } from "@/lib/sports-cycles";
 import { archivedOuts, buildSportsInput, withHistoricalNflStarters } from "@/lib/sports-matchup";
@@ -190,7 +190,7 @@ function GematriaSideBlock({ read }: { read: GematriaSideRead }) {
     <div className="rounded-lg border border-border bg-muted/30 p-3">
       <p className="text-sm font-black text-foreground mb-1">{read.team}</p>
       <ul className="space-y-1 mb-2">
-        {read.names.map((row) => (
+        {read.names.filter((row) => !VENUE_ROLES.has(row.role)).map((row) => (
           <li key={`${row.role}-${row.name}`} className="text-[11px] text-foreground">
             <span className="text-muted-foreground">{row.role} · {row.name}</span>
             <br />
@@ -211,6 +211,19 @@ function GematriaBlock({ data }: { data: GematriaDecode }) {
       <p className="text-[10px] font-bold tracking-[0.16em]" style={{ color: PURPLE }}>{data.title.toUpperCase()}</p>
       <p className="text-[10px] text-muted-foreground">{data.dateLabel}. Five ciphers in the requested order; Learned uses this only as low-priority supporting evidence.</p>
       <ul className="text-[10px] text-muted-foreground grid sm:grid-cols-2 gap-x-3">{data.dateCalculations.map(row=><li key={row.label}>{row.label}: <b>{row.value}</b></li>)}</ul>
+      {data.venueNames.length > 0 && (
+        <div className="rounded-lg border border-border bg-muted/30 p-3">
+          <p className="text-sm font-black text-foreground mb-1">Game location</p>
+          <ul className="space-y-1">
+            {data.venueNames.map((row) => (
+              <li key={`${row.role}-${row.name}`} className="text-[11px] text-foreground">
+                <span className="text-muted-foreground">{row.role} · {row.name}</span><br />
+                <span className="font-semibold">{cipherLine(row.ciphers)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="grid md:grid-cols-2 gap-2">
         <GematriaSideBlock read={data.away} />
         <GematriaSideBlock read={data.home} />
@@ -702,7 +715,7 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
     const signOf = (name: string) => v.entities.find((e) => e.name === name)?.yearSign;
     const mapped: BriefEntity[] = full.reads.map((x) => ({
       side: x.e.side, kind: x.e.kind, name: x.e.name, role: x.e.role, jersey: x.e.jersey, date: x.e.date,
-      yearSign: x.r ? chineseSign(x.r.date[0]) : signOf(x.e.name), lp: x.r?.lp, pd: x.r?.pd, py:x.r?.py,pm:x.r?.pm,pw:x.r?.pw,ph:x.r?.hourKnown ? x.r.ph : undefined,
+      yearSign: x.r ? chineseSign(x.r.date[0], x.r.date[1], x.r.date[2]) : signOf(x.e.name), lp: x.r?.lp, pd: x.r?.pd, py:x.r?.py,pm:x.r?.pm,pw:x.r?.pw,ph:x.r?.hourKnown ? x.r.ph : undefined,
       lucky: x.r?.lucky, matrix: x.r?.matrix,recordStats:x.e.kind==="team" ? {record:x.e.record,streak:x.e.streak,h2h:x.e.h2h,home:x.e.homeRecord,away:x.e.awayRecord}:undefined,
     }));
     return buildMatchBrief(v, mapped, { home: game.homeTeam, away: game.awayTeam, month });
