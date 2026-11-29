@@ -1,4 +1,4 @@
-// ShemUniverse SportsCode — matchup analyzer that produces the
+// SportsCode — matchup analyzer that produces the
 // "World Cup Analysis" style decode: stat panels per team / city / stadium,
 // a grid of insight cards (FRIENDLY / NEUTRAL / ENEMY with reasoning), an
 // overall read paragraph, and a final color-coded code verdict.
@@ -14,6 +14,7 @@ import { getTeamMeta, type TeamMeta, type DateTuple } from "./sports-data";
 import { dominantColor, colorTier, type ColorEntry } from "./colorology";
 import { getBias } from "./sports-learning";
 import { candidateSportsLifePath } from "./sports-method-candidate";
+import { dateTotal } from "./numerology";
 
 // ─── Chinese stem element (Wood/Fire/Earth/Metal/Water) ────────────────────
 const STEM_ELEMENTS = ["Wood","Wood","Fire","Fire","Earth","Earth","Metal","Metal","Water","Water"];
@@ -304,7 +305,7 @@ export function analyzeMatchup(input: MatchupInput): MatchupAnalysis {
 
   // Day-level context (universal number computed from the calendar date the
   // user is viewing, which is timezone-neutral)
-  const uniDay = reduceMaster(`${year}${month}${day}`.split("").reduce((a,c)=>a+Number(c),0));
+  const uniDay = reduceMaster(dateTotal(month, day, year));
   const dayLP = uniDay; // "Day #" in the screenshots = universal day reduced
   const secEnergy = `${year}${month}${day}`.split("").reduce((a,c)=>a+Number(c),0);
   const mp = moonPhase(year, month, day);
