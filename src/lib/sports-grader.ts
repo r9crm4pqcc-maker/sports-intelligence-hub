@@ -10,13 +10,16 @@ export type GradeRow = {
   actual: "home" | "away" | "draw" | null;
 };
 
-export type LeagueGrade = { league: string; hits: number; total: number; rate: number | null };
+/** Alias used by src/lib/grade-backtest-history.ts. */
+export type GradedRow = GradeRow;
+
+export type LeagueGrade = { league: string; hits: number; total: number; rate: number; low95: number; high95: number };
 
 export type GradeSummary = {
   hits: number;
   total: number;
   skipped: number;
-  rate: number | null;
+  rate: number;
   interval: { low: number; high: number };
   byLeague: LeagueGrade[];
 };
@@ -54,14 +57,17 @@ export function gradeWinner(rows: GradeRow[]): GradeSummary {
   }
 
   const byLeague: LeagueGrade[] = [...leagues.entries()]
-    .map(([league, b]) => ({ league, hits: b.hits, total: b.total, rate: b.total ? b.hits / b.total : null }))
+    .map(([league, b]) => {
+      const ci = wilsonInterval(b.hits, b.total);
+      return { league, hits: b.hits, total: b.total, rate: b.total ? b.hits / b.total : 0, low95: ci.low, high95: ci.high };
+    })
     .sort((a, b) => a.league.localeCompare(b.league));
 
   return {
     hits,
     total,
     skipped,
-    rate: total ? hits / total : null,
+    rate: total ? hits / total : 0,
     interval: wilsonInterval(hits, total),
     byLeague,
   };
