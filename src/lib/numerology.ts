@@ -353,9 +353,16 @@ export interface DateEnergy {
   label: string;
 }
 
+/** Date total where 11, 20 and 22 stay whole when they are the month or day.
+ *  11/28/2026 = 11 + 2+8 + 2+0+2+6 = 31/4.  11/29/2026 = 11 + 2+9 + 2+0+2+6 = 32/5. */
+export function dateTotal(month: number, day: number, year: number): number {
+  const keep = new Set([11, 20, 22]);
+  const part = (n: number) => keep.has(n) ? n : [...String(n)].reduce((a, d) => a + +d, 0);
+  return part(month) + part(day) + [...String(year)].reduce((a, d) => a + +d, 0);
+}
+
 export function calcDateEnergy(month: number, day: number, year: number): DateEnergy {
-  const digits = `${String(month).padStart(2,"0")}${String(day).padStart(2,"0")}${year}`;
-  const fullSum = [...digits].reduce((a, d) => a + +d, 0);
+  const fullSum = dateTotal(month, day, year);
   const compound = fullSum;
   const reduced = reduce(fullSum);
   // secondary = reduce one level less
