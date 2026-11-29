@@ -288,7 +288,7 @@ export function buildStoryReading(g: StoryGameInput): StoryReading {
       if (MASTER.has(r.pd.reduced) || r.pd.reduced === 8) x.intensity += 0.5;
       // Championship rules from the notes.
       if (champ === "superbowl" && /quarterback|^qb$/i.test(p.role ?? "")) {
-        const birthSign = p.date ? chineseSign(p.date[0]) : null;
+        const birthSign = p.date ? chineseSign(p.date[0], p.date[1], p.date[2]) : null;
         if (r.lp.reduced === 9 || day === 9) x.serious.push(`quarterback ${p.name} faces the Super Bowl rule: no 9 Life Path QB or 9-day QB wins it`);
         if (birthSign && ["Cat", "Goat", "Tiger"].includes(birthSign)) x.serious.push(`quarterback ${p.name} was born in a ${birthSign} year, which the Super Bowl rule fades`);
       }
