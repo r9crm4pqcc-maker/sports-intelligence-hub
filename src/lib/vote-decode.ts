@@ -1,3 +1,4 @@
+import { chineseSignFor } from "./chinese-new-year";
 import { calcPersonalDay, calcPersonalYear } from "./numerology";
 import { compat } from "./gg33";
 // Learned follows the user-specified hierarchy: numerology leads; zodiac and
@@ -52,8 +53,11 @@ export function reduceNum(n: number): number {
   return x === 2 && Math.abs(n) !== 2 ? 11 : x;
 }
 export interface Num { compound: number; reduced: number }
+/** Calendar part for the calculator: 11, 20 and 22 stay whole (never 1+1, 2+0, 2+2); anything else digit-sums. */
+const KEEP_WHOLE = new Set([11, 20, 22]);
+export const calcPart = (n: number): number => (KEEP_WHOLE.has(n) ? n : sumDigits(n));
 export function lifePath(y: number, m: number, d: number): Num {
-  const compound = sumDigits(y) + sumDigits(m) + sumDigits(d);
+  const compound = sumDigits(y) + calcPart(m) + calcPart(d);
   return { compound, reduced: reduceNum(compound) };
 }
 /** Cue franchise date: the month stays whole, so November 1, 1947 is 11+1+21 = 33, not 24/6. */
@@ -114,7 +118,7 @@ export function learnedNumberRelation(a: number, b: number): "worst" | "enemy" |
 // ── Chinese zodiac ──────────────────────────────────────────────────────────
 export const SIGNS = ["Rat", "Ox", "Tiger", "Cat", "Dragon", "Snake", "Horse", "Goat", "Monkey", "Rooster", "Dog", "Pig"] as const;
 export type Sign = typeof SIGNS[number];
-export const chineseSign = (year: number): Sign => SIGNS[(((year - 4) % 12) + 12) % 12];
+export const chineseSign = (year: number, month?: number, day?: number): Sign => chineseSignFor(year, month, day);
 /** Fixed solar-month spans; every animal month turns on the 6th (Tiger Feb 6 – Mar 5). Rat can open Dec 6 or Dec 7; Pig closes Dec 5, so Rat starts Dec 6. Cat is Mao. Goat is the Wei month. */
 export const MONTH_SPAN: Record<Sign, string> = {
   Rat: "Dec 6 / Dec 7 – Jan 5",
@@ -760,7 +764,7 @@ export function championshipAlerts(p: VotePerson, league?: string, universalDay?
   const lp = candidateMethod
     ? candidateSportsLifePath(d[0], d[1], d[2], chineseYear(d[0], d[1], d[2]) === "Snake")
     : lifePath(d[0], d[1], d[2]);
-  const sg = chineseSign(d[0]);
+  const sg = chineseSign(d[0], d[1], d[2]);
   if (league === "NFL" && p.role === "quarterback") {
     if (lp.reduced === 9) out.push(`Championship alert: Never bet on ${p.name} (9 Life Path QB) to win the Super Bowl`);
     if (["Cat", "Goat", "Tiger"].includes(sg)) out.push(`Championship alert: Never bet on ${p.name} (${sg}-year QB) to win the Super Bowl`);
@@ -777,7 +781,7 @@ export function runVotes(inp: VoteInput): VoteResult {
   const dom = dayEnergy(inp.day);
   const dayNums = [...new Set([ud.reduced, dom.reduced, ...(dom.compound === 28 ? [8, 1] : [])])];
   const championshipGame = !inp.individual && isChampionshipEvent(inp.eventName);
-  const yearSign = chineseSign(inp.year);
+  const yearSign = chineseSign(inp.year, inp.month, inp.day);
   const monthSign = chineseMonthSign(inp.month, inp.day);
   const votes: Vote[] = []; const alerts: string[] = []; const notes: string[] = []; const missing: string[] = [];
   const add = (side: Side, weight: number, layer: Step, reason: string, signalId?: string) => votes.push({
@@ -800,7 +804,7 @@ export function runVotes(inp: VoteInput): VoteResult {
     const r: TeamRead = { name: { compound: name.compound, reduced: name.reduced }, enemyYear: false, hits: [] };
     if (t.founded) {
       const [y, m, d] = t.founded;
-      r.lp = datePath([y, m, d], !inp.individual); r.foundedDay = dayEnergy(d); r.sign = chineseSign(y);
+      r.lp = datePath([y, m, d], !inp.individual); r.foundedDay = dayEnergy(d); r.sign = chineseSign(y, m, d);
       r.enemyYear = signRelation(r.sign, yearSign) === "enemy";
       if (touches(r.lp, dayNums)) r.hits.push(`Life Path ${fmt(r.lp)}`);
       if (touches(r.foundedDay, dayNums)) r.hits.push(`${inp.individual ? "born" : "founded"} on the ${ord(d)} (${fmt(r.foundedDay)})`);
@@ -815,7 +819,7 @@ export function runVotes(inp: VoteInput): VoteResult {
     if (!b) { entities.push({ side, role, name }); return undefined; }
     const [y, m, d] = b; const pd = personalDayFor(b, inp.year, inp.month, inp.day);
      const e: EntityProfile = { side, role, name, date: `${m}/${d}/${y}`, lp: datePath([y, m, d], founding), dayOfYear: dayOfYear(y, m, d), dayEnergy: dayEnergy(d),
-      yearSign: chineseSign(y), monthSign: chineseMonthSign(m, d), lucky: luckyNumber(y, m), pd, pdRel: pdRelTo(pd) };
+      yearSign: chineseSign(y, m, d), monthSign: chineseMonthSign(m, d), lucky: luckyNumber(y, m), pd, pdRel: pdRelTo(pd) };
     entities.push(e); return e;
   };
   const pdVote = (s: Side, e: EntityProfile | undefined, w: number, layer: Step) => {
@@ -897,7 +901,7 @@ export function runVotes(inp: VoteInput): VoteResult {
   if (!inp.individual) {
     for (const [label, dt, nm] of [["City", inp.cityFounded, inp.city], ["Stadium", inp.stadiumOpened, inp.stadium]] as const) {
       if (!dt) continue;
-      const sg = chineseSign(dt[0]);
+      const sg = chineseSign(dt[0], dt[1], dt[2]);
       const rel = signRelation(sg, yearSign);
       const who = `${label} ${nm ?? ""} (${sg})`;
       if (rel === "friend") add("home", 0.35, "Chinese zodiac", `${who} trines the ${yearSign} year — home building`);
@@ -914,7 +918,7 @@ export function runVotes(inp: VoteInput): VoteResult {
     for (const p of t.people) {
       if (championshipGame) alerts.push(...championshipAlerts(p, inp.league, ud.reduced, candidateMethod));
       const d = parseDob(p.dob); if (!d) { missing.push(`${p.name} birth date`); continue; }
-      const lp = datePath(d); const ps = chineseSign(d[0]);
+      const lp = datePath(d); const ps = chineseSign(d[0], d[1], d[2]);
       if (inp.codeMode !== "backup") {
         const relationshipNumber = lp.compound === 28 ? 28 : lp.reduced;
         const lpDayRelation = compareNumbers(relationshipNumber, ud.reduced);
@@ -1462,4 +1466,3 @@ export function runVotes(inp: VoteInput): VoteResult {
   };
   return { entities, gameDayOfYear: dayOfYear(inp.year, inp.month, inp.day), votes, home, away, pick, tiebreak, universalDay: ud, dayOfMonth: dom, yearSign, monthSign, noPlay, alerts, notes, missing, reads, steps, confidence, band: confidenceBand(confidence), audit, flags, decision };
 }
-
