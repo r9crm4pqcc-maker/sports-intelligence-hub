@@ -164,6 +164,8 @@ export interface GematriaDecode {
   dateLabel: string;
   away: GematriaSideRead;
   home: GematriaSideRead;
+  /** Game location (City + State, City, Stadium) shown once; it is shared by both sides. */
+  venueNames: NamedCipher[];
   clash: boolean;
   clashNote: string;
   edge: string;
@@ -326,6 +328,8 @@ function targetsFor(
   }
   return addPrimeAliases(list);
 }
+
+export const VENUE_ROLES = new Set(["City + State", "City", "Stadium"]);
 
 function usableName(name: string): boolean {
   const t = name.trim();
@@ -504,6 +508,7 @@ export function gematriaDecode(input: GematriaInput): GematriaDecode {
     dateLabel,
     away,
     home,
+    venueNames: home.names.filter((r) => VENUE_ROLES.has(r.role)),
     clash,
     clashNote: clash
       ? `Yes — full total ${[...new Set(clashes)].join(", ")} sits on both sides`
