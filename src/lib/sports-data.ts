@@ -1,4 +1,4 @@
-// ShemUniverse SportsCode — comprehensive franchise / city / stadium dataset.
+// SportsCode — comprehensive franchise / city / stadium dataset.
 // Dates are best-effort consensus from Wikipedia and franchise records.
 // All entries can be overridden by editing this file directly.
 
@@ -89,7 +89,7 @@ const NFL: Record<string, TeamMeta> = {
   "Carolina Panthers":     { founded: [1993, 10, 26],city: "Charlotte",        cityFounded: [1768, 11, 7], stadium: "Bank of America Stadium",stadiumOpened: [1996, 9, 14] },
   "Chicago Bears":         { founded: [1920, 9, 17], city: "Chicago",          cityFounded: [1837, 3, 4],  stadium: "Soldier Field",        stadiumOpened: [1924, 10, 9] },
   "Cincinnati Bengals":    { founded: [1967, 5, 23], city: "Cincinnati",       cityFounded: [1819, 3, 1],  stadium: "Paycor Stadium",       stadiumOpened: [2000, 8, 19] },
-  "Cleveland Browns":      { founded: [1944, 6, 4],  city: "Cleveland",        cityFounded: [1836, 3, 5],  stadium: "Huntington Bank Field",stadiumOpened: [1999, 9, 12] },
+  "Cleveland Browns":      { founded: [1946, 9, 6],  city: "Cleveland",        cityFounded: [1836, 3, 5],  stadium: "Huntington Bank Field",stadiumOpened: [1999, 9, 12] },
   "Dallas Cowboys":        { founded: [1960, 1, 28], city: "Arlington",        cityFounded: [1876, 4, 19], stadium: "AT&T Stadium",         stadiumOpened: [2009, 5, 27] },
   "Denver Broncos":        { founded: [1959, 8, 14], city: "Denver",           cityFounded: [1861, 11, 7], stadium: "Empower Field at Mile High",stadiumOpened: [2001, 9, 10] },
   "Detroit Lions":         { founded: [1930, 7, 12], city: "Detroit",          cityFounded: [1815, 9, 13], stadium: "Ford Field",           stadiumOpened: [2002, 8, 24] },
