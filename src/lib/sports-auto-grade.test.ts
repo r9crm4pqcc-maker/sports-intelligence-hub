@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { finalWinnerFromEvent, gradeLocksWithScoreboard, scoreboardUrl, type EspnEvent } from "./sports-auto-grade";
-import { lockPick } from "./sports-pick-lock";
+import { finalWinnerFromEvent, gradeLocksWithScoreboard, scoreboardRequestsFor, scoreboardUrl, type EspnEvent } from "./sports-auto-grade";
+import { gradeLockedPick, lockPick } from "./sports-pick-lock";
 
 const final = (id: string, homeWon: boolean | null, hs = 110, as = 100): EspnEvent => ({
   id,
@@ -50,5 +50,25 @@ describe("grading locks against the scoreboard", () => {
     expect(scoreboardUrl("basketball/nba", "20261130")).toBe(
       "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261130&limit=1000",
     );
+  });
+});
+
+describe("scoreboard requests", () => {
+  const open = (id: string, league: string, kickoffIso: string) =>
+    lockPick({ id, league, kickoffIso, pick: "home", weightsVersion: "v1" }, "2026-11-01T00:00:00Z");
+  it("asks for the kickoff day and the day before, once per league", () => {
+    const urls = scoreboardRequestsFor(
+      [open("1", "NBA", "2026-11-30T02:00:00Z"), open("2", "NBA", "2026-11-30T23:00:00Z")],
+      () => "basketball/nba",
+    );
+    expect(urls).toEqual([
+      scoreboardUrl("basketball/nba", "20261129"),
+      scoreboardUrl("basketball/nba", "20261130"),
+    ]);
+  });
+  it("skips graded locks and leagues with no ESPN path", () => {
+    const graded = gradeLockedPick(open("3", "NBA", "2026-11-30T02:00:00Z"), "home");
+    expect(scoreboardRequestsFor([graded], () => "basketball/nba")).toEqual([]);
+    expect(scoreboardRequestsFor([open("4", "Mystery", "2026-11-30T02:00:00Z")], () => "")).toEqual([]);
   });
 });
