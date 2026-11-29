@@ -1,5 +1,6 @@
+import { COLOR_MAP } from "./colorology";
 /** User-supplied primary mappings. Broader correspondences are intentionally not randomised. */
-export const COLOR_PRIMARY: Record<string, number | readonly number[]> = {
+const COLOR_PRIMARY_BASE: Record<string, number | readonly number[]> = {
   red: 9, crimson: 1, black: 11, white: 11, blue: 4, navy: 4, green: 4,
   yellow: 11, purple: 7, violet: 7, orange: 33, gold: 11, grey: [28, 1], gray: [28, 1],
   pink: 5, brown: 9, maroon: 4, indigo: 4, emerald: 4, magenta: 7, cyan: 7,
@@ -8,6 +9,11 @@ export const COLOR_PRIMARY: Record<string, number | readonly number[]> = {
   olive: 9, lavender: 9, denim: 9, "forest green": 11, "light blue": 22,
   "baby blue": 22, "electric blue": 7, "aqua marine": 8, aqua: 8, teal: 8,
   silver: 4, pewter: 1, burgundy: 1, scarlet: 9,
+};
+/** The user's COLORS & NUMEROLOGY table (see colorology.ts) overrides the older mappings above. */
+export const COLOR_PRIMARY: Record<string, number | readonly number[]> = {
+  ...COLOR_PRIMARY_BASE,
+  ...Object.fromEntries(Object.values(COLOR_MAP).filter(c => c.fromTable).map(c => [c.name.toLowerCase(), c.number])),
 };
 export function learnedColorNumbers(name: string): number[] {
   const n = name.trim().toLowerCase();
