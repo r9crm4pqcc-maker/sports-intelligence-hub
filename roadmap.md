@@ -1,5 +1,9 @@
 # Roadmap
 
+- [ ] Add Player Props inside Pick a Sport with full-roster ranking using the existing decode
+- [ ] Apply uploaded personal jersey order in Soccer, Ox car preferences in People & Lookup, and attributed age cautions without changing injury forecasts
+- [ ] Verify real roster loading, prop filters, full decode and mobile layout
+
 - [x] Clean up app navigation and sports screens using the supplied black/orange references without changing decode scoring
 - [x] Run signed-in missing player/coach/owner research; sourced owner identities saved pending approval, unsupported full birthdays and starters remain blank; full-date evidence and approval gating tested
 - [x] Verify phone/desktop sports, full decode including gematria, people editor, Tools placement, and removed branding

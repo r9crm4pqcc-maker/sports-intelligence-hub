@@ -1,202 +1,83 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ChevronDown, ChevronUp, Flame, Loader2, Sparkles, Users } from "lucide-react";
+import { ArrowLeft, ChevronDown, Flame, Loader2, Search, ShieldAlert, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { UsDateInput } from "@/components/us-date-input";
+import { SportPicker, type SportPickerEntry } from "./sport-picker";
 import { fetchESPNGames, type ESPNGame } from "@/lib/espn";
-import { loadAlignedPropsForGames, type ScoredPlayerProp } from "@/lib/player-props";
-import { SportsPageHeader } from "@/components/sports-page-header";
+import { loadAlignedPropsForGames, playerGematria, type ScoredPlayerProp, type RosterAthlete } from "@/lib/player-props";
+import { useSportsCatalog } from "@/lib/sports-catalog";
+import { useSportsTrainingProfile } from "./sports-training";
+import { displayDate } from "@/lib/display-date";
+import { computeFullDecode, FullDecode, parseDob } from "./FullDecode";
+import { cipherLine } from "@/lib/sports-gematria";
 
-export type PropSportOption = {
-  id: string;
-  label: string;
-  leagues: string[];
-  count: number;
-};
-
-type Props = {
-  selectedDate: string;
-  sports: PropSportOption[];
-  initialSport?: string | null;
-  onBack: () => void;
-  onSportChange: (sportId: string) => void;
-};
-
-export function PlayerPropsBoard({ selectedDate, sports, initialSport, onBack, onSportChange }: Props) {
-  const [sportId, setSportId] = useState<string>(() => {
-    if (initialSport && sports.some((s) => s.id === initialSport)) return initialSport;
-    return sports.find((s) => s.count > 0)?.id ?? sports[0]?.id ?? "NFL";
-  });
-  const activeSport = useMemo(() => sports.find((s) => s.id === sportId) ?? sports[0], [sports, sportId]);
-  const [games, setGames] = useState<ESPNGame[]>([]);
-  const [players, setPlayers] = useState<ScoredPlayerProp[]>([]);
-  const [stats, setStats] = useState({ totalScanned: 0, withDob: 0 });
-  const [loading, setLoading] = useState(false);
-  const [selectedGameId, setSelectedGameId] = useState<string>("all");
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-
+export type PropSportOption = SportPickerEntry & { leagues: string[] };
+type Props = { selectedDate: string; sports: PropSportOption[]; sportId: string | null; onBack: () => void; onSportChange: (id: string) => void; onDateChange: (date: string) => void; onRefresh: () => void; refreshing: boolean };
+export function PlayerPropsBoard({ selectedDate, sports, sportId, onBack, onSportChange, onDateChange, onRefresh, refreshing }: Props) {
+  const catalog = useSportsCatalog(), profile = useSportsTrainingProfile();
+  const leaguesKey = sports.find(s => s.id === sportId)?.leagues.filter(l => l !== "UFC").join("|") ?? "";
+  const [leagueChoice, setLeagueChoice] = useState("");
+  const leagues = leaguesKey ? leaguesKey.split("|") : [];
+  const league = leagues.includes(leagueChoice) ? leagueChoice : leagues[0] ?? "";
+  const [games, setGames] = useState<ESPNGame[]>([]), [players, setPlayers] = useState<ScoredPlayerProp[]>([]), [missing, setMissing] = useState<RosterAthlete[]>([]);
+  const [coverage, setCoverage] = useState({ totalScanned: 0, failedTeams: 0 });
+  const [loading, setLoading] = useState(false), [error, setError] = useState("");
+  const [revision, setRevision] = useState(0), [gameFilter, setGameFilter] = useState("all"), [propFilter, setPropFilter] = useState("all"), [query, setQuery] = useState(""), [limit, setLimit] = useState(20);
   useEffect(() => {
-    if (!activeSport) return;
-    let cancelled = false;
-    setLoading(true);
-    setSelectedGameId("all");
+    if (!league) return;
+    let stopped = false;
+    setLoading(true); setError(""); setGames([]); setPlayers([]); setMissing([]); setGameFilter("all"); setPropFilter("all"); setLimit(20);
     (async () => {
-      const leagueGames = await Promise.all(
-        activeSport.leagues.map(async (lg) => ({
-          league: lg,
-          games: await fetchESPNGames(lg, selectedDate).catch(() => []),
-        })),
-      );
-      if (cancelled) return;
-      const allGames = leagueGames.flatMap((entry) => entry.games);
-      setGames(allGames);
-      const results = await Promise.all(
-        leagueGames
-          .filter((entry) => entry.games.length > 0)
-          .map((entry) => loadAlignedPropsForGames(entry.league, entry.games, selectedDate)),
-      );
-      if (cancelled) return;
-      const merged = results.flatMap((r) => r.players).sort((a, b) => b.score - a.score);
-      setPlayers(merged);
-      setStats({
-        totalScanned: results.reduce((sum, r) => sum + r.totalScanned, 0),
-        withDob: results.reduce((sum, r) => sum + r.withDob, 0),
-      });
-      setLoading(false);
+      try {
+        const [year, month, day] = selectedDate.split("-").map(Number);
+        const slate = await fetchESPNGames(league, month, day, year);
+        if (stopped) return;
+        setGames(slate);
+        const result = await loadAlignedPropsForGames(league, slate, selectedDate, catalog, profile, () => stopped);
+        if (stopped) return;
+        setPlayers(result.players); setMissing(result.missing); setCoverage(result);
+      } catch { if (!stopped) setError("Sports feed unavailable. Retry roster scan."); }
+      finally { if (!stopped) setLoading(false); }
     })();
-    return () => { cancelled = true; };
-  }, [activeSport, selectedDate]);
-
-  const visiblePlayers = useMemo(() => {
-    const filtered = selectedGameId === "all" ? players : players.filter((p) => p.gameId === selectedGameId);
-    return filtered.slice(0, 40);
-  }, [players, selectedGameId]);
-
-  const handleSelectSport = (id: string) => {
-    setSportId(id);
-    onSportChange(id);
-  };
-
-  return (
-    <div className="mx-auto w-full max-w-5xl space-y-5" data-testid="player-props-board">
-      <SportsPageHeader
-        eyebrow="Player Props"
-        title={`${activeSport?.label ?? "Sport"} · Full Roster Energy`}
-        description="Every rostered player scored with the same Life Path, Personal Day, Zodiac, and Jersey system used for QBs and game-day energy."
-      />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="outline" type="button" onClick={onBack} className="inline-flex min-h-9 items-center gap-2 rounded-lg border-border bg-muted px-3 text-xs font-semibold text-muted-foreground hover:border-primary/60 hover:text-foreground" data-testid="button-props-back">
-          <ArrowLeft size={13} aria-hidden="true" /> All sports
-        </Button>
-        <span className="text-xs text-muted-foreground">
-          {loading ? "Scanning full rosters…" : `${stats.withDob} players decoded · ${games.length} ${games.length === 1 ? "game" : "games"}`}
-        </span>
-      </div>
-
-      <section className="flex flex-wrap gap-2" aria-label="Choose sport for player props" data-testid="props-sport-selector">
-        {sports.map((sport) => {
-          const active = sport.id === sportId;
-          return (
-            <Button
-              key={sport.id}
-              type="button"
-              variant={active ? "default" : "outline"}
-              onClick={() => handleSelectSport(sport.id)}
-              className={`h-9 rounded-lg px-3.5 text-xs font-semibold ${active ? "bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}
-              data-testid={`button-props-sport-${sport.id}`}
-            >
-              {sport.label} <span className="ml-1.5 opacity-75">({sport.count})</span>
-            </Button>
-          );
-        })}
-      </section>
-
-      {games.length > 1 && (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by matchup">
-          <Button type="button" variant={selectedGameId === "all" ? "default" : "outline"} onClick={() => setSelectedGameId("all")} className="h-7 rounded-md px-2.5 text-[11px]">
-            All Games ({games.length})
-          </Button>
-          {games.map((g) => (
-            <Button key={g.id} type="button" variant={selectedGameId === g.id ? "default" : "outline"} onClick={() => setSelectedGameId(g.id)} className="h-7 rounded-md px-2.5 text-[11px]">
-              {g.awayAbbr} @ {g.homeAbbr}
-            </Button>
-          ))}
-        </div>
-      )}
-
-      {loading ? (
-        <div className="flex items-center justify-center gap-2.5 rounded-xl border border-border bg-card py-16 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin text-primary" /> Reading full {activeSport?.label} rosters…
-        </div>
-      ) : games.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          No {activeSport?.label} games scheduled on {selectedDate}. Pick another sport or change the game date.
-        </div>
-      ) : visiblePlayers.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          Rosters for this slate did not include player birth dates yet.
-        </div>
-      ) : (
-        <section className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-label="Most aligned players" data-testid="list-aligned-players">
-          {visiblePlayers.map((player, index) => {
-            const expanded = expandedId === `${player.gameId}-${player.id}`;
-            return (
-              <article key={`${player.gameId}-${player.id}`} className="rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/50" data-testid={`card-prop-player-${index}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-primary tabular-nums">#{index + 1}</span>
-                      <h3 className="truncate font-display text-base font-bold text-foreground">{player.name}</h3>
-                      {player.jersey && <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">#{player.jersey}</span>}
-                    </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {player.teamAbbr} · {player.position || "Player"} · {player.isHome ? `vs ${player.opponentAbbr}` : `@ ${player.opponentAbbr}`}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <div className="flex items-center justify-end gap-1 font-display text-xl font-black text-primary tabular-nums">
-                      <Flame size={15} aria-hidden="true" /> {player.alignmentPct}%
-                    </div>
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{player.chartToneLabel}</span>
-                  </div>
-                </div>
-
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {player.propCalls.map((call) => (
-                    <span key={call} className="inline-flex items-center gap-1 rounded-md border border-primary/35 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                      <Sparkles size={11} aria-hidden="true" /> {call}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5 text-[11px] text-muted-foreground">
-                  <span>LP {player.lifePathLabel} · PD {player.personalDayLabel} · {player.zodiacSign}</span>
-                  <button
-                    type="button"
-                    onClick={() => setExpandedId(expanded ? null : `${player.gameId}-${player.id}`)}
-                    className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
-                  >
-                    {expanded ? "Hide decode" : "Energy breakdown"}
-                    {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                  </button>
-                </div>
-
-                {expanded && (
-                  <ul className="mt-2.5 space-y-1 border-t border-border/60 pt-2.5 text-xs">
-                    {player.signals.map((sig, i) => (
-                      <li key={i} className="flex items-start justify-between gap-2">
-                        <span className={sig.tone === "negative" ? "text-destructive" : "text-foreground/90"}>{sig.label}</span>
-                        <span className={`shrink-0 font-mono text-[11px] font-semibold ${sig.tone === "negative" ? "text-destructive" : "text-primary"}`}>
-                          {sig.delta > 0 ? `+${sig.delta.toFixed(1)}` : sig.delta.toFixed(1)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </article>
-            );
-          })}
-        </section>
-      )}
+    return () => { stopped = true; };
+  }, [league, selectedDate, catalog, profile, revision]);
+  const markets = useMemo(() => [...new Set(players.flatMap(p => p.propCalls))], [players]);
+  const filtered = useMemo(() => players.filter(p => (gameFilter === "all" || p.gameId === gameFilter) && (propFilter === "all" || p.propCalls.includes(propFilter)) && `${p.name} ${p.teamName}`.toLowerCase().includes(query.toLowerCase())), [players, gameFilter, propFilter, query]);
+  if (!sportId) return <div className="space-y-4"><Button variant="ghost" onClick={onBack}><ArrowLeft size={14} /> All sports</Button><SportPicker title="Player Props" eyebrow="Pick a sport" selectedDate={selectedDate} onDateChange={onDateChange} onRefresh={onRefresh} refreshing={refreshing} entries={sports.filter(s => s.id !== "More Sports" || s.leagues.includes("WNBA"))} onSelect={onSportChange} /></div>;
+  return <div className="mx-auto w-full max-w-5xl space-y-5" data-testid="player-props-board">
+    <header className="flex flex-wrap justify-between items-end gap-4 border-b border-border pb-5">
+      <div><Button variant="ghost" size="sm" onClick={onBack} className="mb-2 px-0 text-muted-foreground"><ArrowLeft size={14} /> All sports</Button><p className="text-xs font-bold uppercase text-primary">{sportId} · Player Props</p><h1 className="mt-1 font-display text-3xl font-bold">Roster alignment</h1></div>
+      <label className="text-xs text-muted-foreground">Game date<UsDateInput value={selectedDate} onChange={d => d && onDateChange(d)} label="Player Props game date" className="mt-1 block w-36 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground" /></label>
+    </header>
+    <div className="flex flex-wrap gap-2" aria-label="Player Props sport selector">{sports.map(s => <Button key={s.id} size="sm" variant={s.id === sportId ? "default" : "outline"} onClick={() => onSportChange(s.id)} aria-pressed={s.id === sportId}>{s.label}</Button>)}</div>
+    <div className="grid gap-3 sm:grid-cols-2">
+      {leagues.length > 1 && <label className="text-xs text-muted-foreground">League<select aria-label="Player Props league" value={league} onChange={e => setLeagueChoice(e.target.value)} className="mt-1 block w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground">{leagues.map(l => <option key={l}>{l}</option>)}</select></label>}
+      <label className="text-xs text-muted-foreground">Matchup<select aria-label="Player Props matchup" value={gameFilter} onChange={e => setGameFilter(e.target.value)} className="mt-1 block w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"><option value="all">All games · {games.length}</option>{games.map(g => <option key={g.id} value={g.id}>{g.awayAbbr || g.awayTeam} @ {g.homeAbbr || g.homeTeam}</option>)}</select></label>
+      <label className="text-xs text-muted-foreground">Prop watchlist<select aria-label="Prop market" value={propFilter} onChange={e => { setPropFilter(e.target.value); setLimit(20); }} className="mt-1 block w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"><option value="all">All player roles</option>{markets.map(m => <option key={m}>{m}</option>)}</select></label>
+      <label className="text-xs text-muted-foreground">Player or team<div className="mt-1 flex items-center gap-2 rounded-md border border-border bg-card px-3"><Search size={14} /><input aria-label="Search players" value={query} onChange={e => { setQuery(e.target.value); setLimit(20); }} className="w-full bg-transparent py-2 text-sm text-foreground outline-none" /></div></label>
     </div>
-  );
+    <div className="flex flex-wrap justify-between items-center gap-3 border-y border-border py-3 text-xs"><span className="flex items-center gap-2 text-muted-foreground"><Users size={15} className="text-primary" />{loading ? "Reading full rosters…" : `${players.length} decoded / ${coverage.totalScanned} rostered · ${games.length} games`}</span><Button size="sm" variant="outline" disabled={loading} onClick={() => setRevision(n => n + 1)}>Retry roster scan</Button></div>
+    <p className="text-xs text-muted-foreground">Energy alignment, not stat probabilities. Prop thresholds are watchlists, not live lines; roster membership does not confirm playing time.</p>
+    {loading ? <div className="flex justify-center items-center gap-3 py-20 text-muted-foreground" role="status"><Loader2 className="animate-spin text-primary" size={20} />Scanning {league} rosters</div> : error ? <p role="alert" className="py-10 text-destructive">{error}</p> : <>
+      {coverage.failedTeams > 0 && <p className="text-sm text-destructive" role="status">{coverage.failedTeams} team rosters unavailable; this is a partial board.</p>}
+      {games.length === 0 ? <p className="py-10 text-center text-muted-foreground">No {league} games available for {displayDate(selectedDate)}.</p> : filtered.length === 0 ? <p className="py-10 text-center text-muted-foreground">{players.length ? "No players match these filters." : "No dated roster players available for this slate. No birthdays are guessed."}</p> : <>
+        <div className="flex justify-between items-center"><h2 className="font-display text-lg font-bold">Most aligned players</h2><span className="text-xs text-muted-foreground">{filtered.length} players</span></div>
+        <section className="grid gap-3 md:grid-cols-2" aria-label="Aligned players">{filtered.slice(0, limit).map((p, i) => <PlayerCard key={`${p.league}:${p.gameId}:${p.id}`} player={p} rank={i + 1} />)}</section>
+        {filtered.length > limit && <Button variant="outline" onClick={() => setLimit(n => n + 20)} className="w-full">Show more players ({filtered.length - limit})</Button>}
+      </>}
+      {missing.length > 0 && <details className="border-t border-border py-4"><summary className="cursor-pointer text-sm text-muted-foreground">Missing full birthdays · {missing.length} players</summary><ul className="mt-3 grid gap-2 sm:grid-cols-2 text-xs">{missing.map(p => <li key={`${p.gameId}:${p.id}`} className="flex gap-2 items-center"><ShieldAlert size={13} className="text-destructive" />{p.name} · {p.teamAbbr}{p.sourceUrl && <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="text-primary underline">Source</a>}</li>)}</ul></details>}
+    </>}
+  </div>;
+}
+function PlayerCard({ player: p, rank }: { player: ScoredPlayerProp; rank: number }) {
+  const [open, setOpen] = useState(false);
+  const data = useMemo(() => open ? computeFullDecode([{ kind: "player", side: p.isHome ? "home" : "away", name: p.name, role: p.position === "QB" ? "quarterback" : "player", date: parseDob(p.dob), jersey: p.jersey, dateSourceUrl: p.sourceUrl }], [p.input.year,p.input.month,p.input.day], p.input.hour ?? null, {}, p.input.gameStartTime, p.input.venueTimeZone, true) : null, [open, p]);
+  const gematria = useMemo(() => open ? playerGematria(p) : null, [open, p]);
+  return <article className="min-w-0 rounded-lg border border-border bg-card p-4" data-testid="player-prop-card">
+    <div className="flex items-start justify-between gap-3"><div className="min-w-0 flex gap-3"><span className="font-display text-xl font-bold text-primary">{rank.toString().padStart(2,"0")}</span><div className="min-w-0"><h3 className="font-display text-lg font-bold break-words">{p.name}</h3><p className="text-xs text-muted-foreground">{p.teamAbbr || p.teamName} · {p.position || "Player"}{p.jersey ? ` · #${p.jersey}` : ""}</p><p className="mt-1 text-xs text-muted-foreground">{p.isHome ? "vs" : "@"} {p.opponentAbbr || p.opponentName}</p></div></div><span className={`shrink-0 flex items-center gap-1 text-xs font-bold ${p.score < 0 ? "text-destructive" : "text-primary"}`}><Flame size={14} />{p.alignment}</span></div>
+    <div className="mt-4 flex flex-wrap gap-2">{p.propCalls.map(call => <span key={call} className="text-xs font-semibold text-primary">{call}</span>)}</div>
+    <p className="mt-3 text-xs text-muted-foreground">{p.signals.find(s => s.delta > 0)?.label ?? (p.score < 0 ? "Competing signals — caution" : "No positive player signal on this date")}</p>
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><span className="text-[11px] text-muted-foreground">LP {p.lifePathLabel} · Personal Day {p.personalDayLabel}</span><Button variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen(v => !v)} className="h-7 px-0 text-xs text-primary">Full decode <ChevronDown size={13} className={open ? "rotate-180" : ""} /></Button></div>
+    {open && data && <div className="mt-3 space-y-3"><p className="text-xs text-muted-foreground">Birthday {displayDate(p.dob ?? "")} · {p.status ?? "Roster status not provided"}{p.sourceUrl && <> · <a className="text-primary underline" href={p.sourceUrl} target="_blank" rel="noreferrer">Provider source</a></>}</p><FullDecode title={`${p.name} · Player energy`} data={data} homeName={p.input.home.name} awayName={p.input.away.name} verdict={p.alignment} editable={false} part="player" partThreeTitle="PLAYER ENERGY" /><details><summary className="text-xs text-primary cursor-pointer">Weighted signals</summary><ul className="mt-2 space-y-2 text-xs">{p.signals.map((s,i) => <li key={i} className={s.delta < 0 ? "text-destructive" : "text-muted-foreground"}>{s.label} · {s.delta > 0 ? "+" : ""}{s.delta.toFixed(2)}</li>)}</ul></details>{gematria && <details><summary className="text-xs text-primary cursor-pointer">Five-cipher gematria</summary><ul className="mt-2 space-y-2 text-xs text-muted-foreground">{gematria.names.filter(n => n.name === p.name).map(n => <li key={`${n.role}:${n.name}`} className="break-words">{n.name} · {cipherLine(n.ciphers)}</li>)}{gematria.hits.map((hit,i) => <li key={i}>{hit}</li>)}</ul></details>}{p.ageCaution && <p className="text-[11px] text-muted-foreground">Uploaded CUE reading: {p.ageCaution}. Not a medical assessment.</p>}</div>}
+  </article>;
 }

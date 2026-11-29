@@ -1,289 +1,108 @@
 import { espnFetch, getLeagueInfo, type ESPNGame } from "./espn";
-import { getTeamMeta } from "./sports-data";
-import {
-  chartTone,
-  chineseMonthSign,
-  chineseSign,
-  dayEnergy,
-  fmt,
-  learnedNumberRelation,
-  lifePath,
-  luckyNumber,
-  ord,
-  personalDayFor,
-  reduceNum,
-  secretRelation,
-  signRelation,
-  type Sign,
-} from "./vote-decode";
+import { buildSportsInput } from "./sports-matchup";
+import { normalizeSportsName, dateTuple, type SportsCatalogRecord } from "./sports-catalog";
+import { runVotes, type VoteInput, type VotePerson } from "./vote-decode";
+import { readEntity, show } from "./full-decode";
+import { decodeLearnedGematria } from "./learned-screenshot-signals";
+import { sourceAgeCaution } from "./personal-cue-guidance";
 
 const SITE = "https://site.api.espn.com/apis/site/v2/sports";
-const rosterCache = new Map<string, RosterAthlete[]>();
-
+const cache = new Map<string, { expires: number; athletes: RosterAthlete[] }>();
 export type RosterAthlete = {
-  id: string;
-  name: string;
-  position: string;
-  jersey?: string;
-  dob?: string; // YYYY-MM-DD
-  teamId: string;
-  teamName: string;
-  teamAbbr: string;
-  opponentName: string;
-  opponentAbbr: string;
-  gameId: string;
-  league: string;
-  isHome: boolean;
+  id: string; name: string; position: string; jersey?: string; dob?: string;
+  sourceUrl?: string; status?: string; teamId: string; teamName: string; teamAbbr: string;
+  opponentName: string; opponentAbbr: string; gameId: string; league: string; isHome: boolean;
 };
-
-export type PlayerPropSignal = {
-  label: string;
-  delta: number;
-  tone: "positive" | "negative" | "neutral";
-};
-
 export type ScoredPlayerProp = RosterAthlete & {
-  score: number;
-  alignmentPct: number;
-  lifePathLabel: string;
-  personalDayLabel: string;
-  zodiacSign: Sign;
-  chartToneLabel: string;
-  propCalls: string[];
-  signals: PlayerPropSignal[];
+  score: number; alignment: string; lifePathLabel: string; personalDayLabel: string;
+  propCalls: string[]; signals: { label: string; delta: number }[];
+  input: VoteInput; ageCaution: string | null;
 };
-
-function parseIsoDob(raw?: string): [number, number, number] | null {
-  if (!raw) return null;
-  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!match) return null;
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
-}
-
-function touches(num: { compound: number; reduced: number }, dayNums: number[]): boolean {
-  return dayNums.includes(num.compound) || dayNums.includes(num.reduced);
-}
-
 export function propCalloutsForPlayer(league: string, position: string): string[] {
-  const pos = (position || "").toUpperCase();
-  const lg = league.toUpperCase();
+  const pos = position.toUpperCase(), lg = league.toUpperCase();
   if (lg === "NFL" || lg === "COLLEGE FOOTBALL") {
-    if (pos === "QB") return ["250+ Passing Yards", "2+ Passing TDs"];
-    if (pos === "RB" || pos === "FB") return ["Anytime Touchdown", "75+ Rushing Yards"];
-    if (pos === "WR" || pos === "TE") return ["Anytime Touchdown", "65+ Receiving Yards"];
-    if (pos === "K" || pos === "PK") return ["2+ Field Goals"];
-    return ["Big Defensive Play / Turnover"];
-  }
-  if (lg === "NBA" || lg === "WNBA" || lg === "COLLEGE BASKETBALL") {
-    if (pos === "PG" || pos === "G") return ["30+ Point Game", "7+ Assists"];
-    if (pos === "SG" || pos === "SF" || pos === "F") return ["30+ Point Game", "3+ Threes"];
-    if (pos === "PF" || pos === "C") return ["Double-Double", "10+ Rebounds"];
-    return ["30+ Point Game", "Double-Double"];
-  }
-  if (lg === "MLB") {
-    if (pos === "P" || pos === "SP" || pos === "RP") return ["6+ Strikeouts", "Pitcher Win"];
-    return ["Home Run", "2+ Total Bases"];
-  }
-  if (lg === "NHL") {
-    if (pos === "G") return ["28+ Saves", "Shutout Watch"];
-    if (pos === "D") return ["1+ Assist", "3+ Shots on Goal"];
-    return ["Anytime Goal", "1+ Assist"];
-  }
-  if (lg === "UFC") return ["KO / Submission Finish", "Fight Winner"];
-  // Soccer leagues
-  if (pos === "GK" || pos === "G") return ["4+ Saves", "Clean Sheet"];
-  if (pos === "D" || pos === "DF" || pos === "CB" || pos === "LB" || pos === "RB") return ["1+ Assist", "Clean Sheet"];
-  if (pos === "M" || pos === "MF" || pos === "CM" || pos === "CAM" || pos === "CDM") return ["1+ Assist", "Anytime Goal"];
-  return ["Anytime Goal", "1+ Assist"];
-}
-
-export function scorePlayerForGameDay(
-  athlete: RosterAthlete,
-  gameDateIso: string,
-  opponentFoundedYear?: number,
-): ScoredPlayerProp | null {
-  const dob = parseIsoDob(athlete.dob);
-  const gameDate = parseIsoDob(gameDateIso);
-  if (!dob || !gameDate) return null;
-
-  const [gy, gm, gd] = gameDate;
-  const ud = lifePath(gy, gm, gd);
-  const dayNums = [gd, reduceNum(gd), ud.compound, ud.reduced];
-  const yearSign = chineseSign(gy);
-  const monthSign = chineseMonthSign(gm, gd);
-
-  const lp = lifePath(dob[0], dob[1], dob[2]);
-  const pd = personalDayFor(dob, gy, gm, gd);
-  const ps = chineseSign(dob[0]);
-  const tone = chartTone(dob, gameDate);
-
-  const signals: PlayerPropSignal[] = [];
-  let score = 0;
-  const push = (delta: number, label: string) => {
-    score += delta;
-    signals.push({ label, delta, tone: delta > 0 ? "positive" : delta < 0 ? "negative" : "neutral" });
-  };
-
-  // 1. Life Path vs Universal Day (exact QB/player rule from vote-decode.ts)
-  const relNum = lp.compound === 28 ? 28 : lp.reduced;
-  const lpRel = learnedNumberRelation(relNum, ud.reduced);
-  const lpLabel = lp.compound === 28 ? fmt(lp) : String(lp.reduced);
-  if (lpRel === "soulmate") push(2.0, `Life Path ${lpLabel} is soulmates with ${ud.reduced} Universal Day`);
-  else if (lpRel === "friend") push(1.4, `Life Path ${lpLabel} is best friends with ${ud.reduced} Universal Day`);
-  else if (lpRel === "same") push(1.0, `Life Path ${lpLabel} matches ${ud.reduced} Universal Day`);
-  else if (lpRel === "enemy") push(-1.4, `Life Path ${lpLabel} clashes with ${ud.reduced} Universal Day`);
-  else if (lpRel === "worst") push(-2.0, `Life Path ${lpLabel} vs ${ud.reduced} Universal Day — worst-enemy pair`);
-
-  // 2. Personal Day alignment & master/28 highlights
-  const pdRel = learnedNumberRelation(pd.compound === 28 ? 28 : pd.reduced, ud.reduced);
-  if (pdRel === "soulmate" || pdRel === "friend" || pdRel === "same") {
-    push(1.0, `Personal Day ${fmt(pd)} harmonizes with today's ${ud.reduced} energy`);
-  } else if (pdRel === "enemy" || pdRel === "worst") {
-    push(-0.9, `Personal Day ${fmt(pd)} faces friction against ${ud.reduced} Universal Day`);
-  }
-  if (pd.compound === 28 || pd.reduced === 11 || pd.reduced === 22 || pd.reduced === 33) {
-    push(0.8, `Power Personal Day ${fmt(pd)} — peak charisma window`);
-  }
-
-  // 3. Chart tone for the game date
-  if (tone === "Soulmate") push(1.5, "Soulmate day on personal chart");
-  else if (tone === "Beneficial" || tone === "Lovers") push(0.9, `${tone} day on personal chart`);
-  else if (tone === "Fatal") push(-1.5, "Fatal day caution on personal chart");
-  else if (tone === "Challenging") push(-0.8, "Challenging day on personal chart");
-
-  // 4. Life Path or Birthday number touches today
-  if (touches(lp, dayNums) || touches(dayEnergy(dob[2]), dayNums)) {
-    push(0.9, `LP ${fmt(lp)} / born the ${ord(dob[2])} directly touches today`);
-  }
-
-  // 5. Life Path 9 fade on pure 9 Universal Day
-  if (lp.reduced === 9 && ud.reduced === 9) {
-    push(-0.5, "Life Path 9 on a 9 Universal Day — scoring-fade caution");
-  }
-
-  // 6. Chinese Zodiac vs Year, Month, and Opponent
-  const yrRel = signRelation(ps, yearSign);
-  const moRel = signRelation(ps, monthSign);
-  if (yrRel === "friend") push(0.9, `${ps} trines the ${yearSign} year`);
-  else if (yrRel === "enemy") push(-1.0, `${ps} is in its enemy ${yearSign} year`);
-  else {
-    const secYr = secretRelation(ps, yearSign);
-    if (secYr === "secret-friend") push(0.6, `${ps} is secret friends with ${yearSign} year`);
-    if (secYr === "secret-enemy") push(-0.6, `${ps} is secret enemies with ${yearSign} year`);
-  }
-  if (moRel === "friend") push(0.7, `${ps} trines the ${monthSign} month`);
-  else if (moRel === "enemy") push(-0.7, `${ps} clashes with the ${monthSign} month`);
-
-  if (opponentFoundedYear) {
-    const oppSign = chineseSign(opponentFoundedYear);
-    const oppRel = signRelation(ps, oppSign);
-    if (oppRel === "friend") push(0.7, `${ps} is friendly with ${oppSign} opponent`);
-    else if (oppRel === "enemy") push(-0.7, `${ps} clashes with ${oppSign} opponent`);
-    else {
-      const secOpp = secretRelation(ps, oppSign);
-      if (secOpp === "secret-friend") push(0.45, `${ps} is secret friends with ${oppSign} opponent`);
-      if (secOpp === "secret-enemy") push(-0.45, `${ps} is secret enemies with ${oppSign} opponent`);
-    }
-  }
-
-  // 7. Jersey number resonance (exact vote-decode.ts rule)
-  const j = Number(athlete.jersey);
-  if (j) {
-    const lucky = luckyNumber(dob[0], dob[1]);
-    const hits: string[] = [];
-    if (dayNums.includes(j) || dayNums.includes(reduceNum(j))) hits.push("today");
-    if (j === lucky || reduceNum(j) === reduceNum(lucky)) hits.push(`Lucky ${lucky}`);
-    if (j === lp.compound || j === lp.reduced || reduceNum(j) === lp.reduced) hits.push(`LP ${fmt(lp)}`);
-    if (j === dob[2]) hits.push(`Birthday ${dob[2]} breakout`);
-    if (hits.length) push(0.75 + (j === dob[2] ? 0.35 : 0), `Jersey #${j} resonates with ${hits.join(", ")}`);
-  }
-
-  const alignmentPct = Math.max(15, Math.min(99, Math.round(52 + score * 8.5)));
-  return {
-    ...athlete,
-    score: Math.round(score * 100) / 100,
-    alignmentPct,
-    lifePathLabel: fmt(lp),
-    personalDayLabel: fmt(pd),
-    zodiacSign: ps,
-    chartToneLabel: tone,
-    propCalls: propCalloutsForPlayer(athlete.league, athlete.position),
-    signals,
-  };
-}
-
-export async function fetchRosterForTeam(
-  league: string,
-  teamId: string,
-  teamName: string,
-  teamAbbr: string,
-  opponentName: string,
-  opponentAbbr: string,
-  gameId: string,
-  isHome: boolean,
-): Promise<RosterAthlete[]> {
-  const info = getLeagueInfo(league);
-  if (!info?.path || !teamId) return [];
-  const cacheKey = `${info.path}:${teamId}`;
-  const cached = rosterCache.get(cacheKey);
-  if (cached) {
-    return cached.map((item) => ({ ...item, opponentName, opponentAbbr, gameId, league, isHome }));
-  }
-  try {
-    const res = await espnFetch(`${SITE}/${info.path}/teams/${teamId}/roster`);
-    if (!res.ok) return [];
-    const data = await res.json();
-    const rawAthletes: any[] = (data?.athletes ?? []).flatMap((group: any) =>
-      Array.isArray(group?.items) ? group.items : [group],
-    );
-    const parsed: RosterAthlete[] = rawAthletes
-      .filter((ath) => ath?.displayName || ath?.fullName)
-      .map((ath) => ({
-        id: String(ath.id ?? ath.displayName),
-        name: String(ath.displayName ?? ath.fullName),
-        position: String(ath.position?.abbreviation ?? ath.position?.name ?? ""),
-        jersey: ath.jersey ? String(ath.jersey) : undefined,
-        dob: typeof ath.dateOfBirth === "string" ? ath.dateOfBirth.slice(0, 10) : undefined,
-        teamId,
-        teamName,
-        teamAbbr,
-        opponentName,
-        opponentAbbr,
-        gameId,
-        league,
-        isHome,
-      }));
-    rosterCache.set(cacheKey, parsed);
-    return parsed;
-  } catch {
+    if (pos === "QB") return ["250+ passing yards", "2+ passing TDs"];
+    if (["RB", "FB"].includes(pos)) return ["Anytime touchdown", "75+ rushing yards"];
+    if (["WR", "TE"].includes(pos)) return ["Anytime touchdown", "65+ receiving yards"];
     return [];
   }
+  if (["NBA", "WNBA", "COLLEGE BASKETBALL"].includes(lg)) {
+    if (["PG", "G"].includes(pos)) return ["30+ points", "7+ assists"];
+    if (["PF", "C"].includes(pos)) return ["30+ points", "10+ rebounds"];
+    return ["30+ points", "3+ threes"];
+  }
+  if (lg === "MLB") return ["P", "SP", "RP"].includes(pos) ? ["6+ strikeouts"] : ["Home run", "2+ total bases"];
+  if (lg === "NHL") return pos === "G" ? ["28+ saves"] : ["Anytime goal", "1+ assist"];
+  if (lg === "UFC") return [];
+  return ["GK", "G"].includes(pos) ? ["4+ saves", "Clean sheet"] : ["Anytime goal", "1+ assist"];
 }
-
-export async function loadAlignedPropsForGames(
-  league: string,
-  games: ESPNGame[],
-  gameDateIso: string,
-): Promise<{ players: ScoredPlayerProp[]; totalScanned: number; withDob: number }> {
-  const tasks: Promise<RosterAthlete[]>[] = [];
-  for (const game of games) {
-    if (game.awayTeamId) {
-      tasks.push(fetchRosterForTeam(league, game.awayTeamId, game.awayTeam, game.awayAbbr, game.homeTeam, game.homeAbbr, game.id, false));
-    }
-    if (game.homeTeamId) {
-      tasks.push(fetchRosterForTeam(league, game.homeTeamId, game.homeTeam, game.homeAbbr, game.awayTeam, game.awayAbbr, game.id, true));
-    }
+export function playerInput(athlete: RosterAthlete, baseline: VoteInput): VoteInput {
+  const side = athlete.isHome ? "home" : "away";
+  const person: VotePerson = { name: athlete.name, role: athlete.position === "QB" ? "quarterback" : /^(SP|RP|P)$/.test(athlete.position) && athlete.league === "MLB" ? "pitcher" : athlete.position === "G" && athlete.league === "NHL" ? "goalie" : "player", dob: athlete.dob, jersey: athlete.jersey, dateSourceUrl: athlete.sourceUrl };
+  return { ...baseline, [side]: { ...baseline[side], people: [...baseline[side].people, person], gematriaPeople: [person] } };
+}
+// Isolate the athlete's contribution using the SAME production scorer and active weights.
+// Team/venue context is held constant; no invented prop probabilities or stat projections.
+export function scorePlayerForGameDay(athlete: RosterAthlete, baseline: VoteInput): ScoredPlayerProp | null {
+  const dob = dateTuple(athlete.dob);
+  if (!dob) return null;
+  const side = athlete.isHome ? "home" : "away", other = side === "home" ? "away" : "home";
+  const input = playerInput(athlete, baseline);
+  const before = runVotes(baseline), after = runVotes(input);
+  const score = (after[side] - after[other]) - (before[side] - before[other]);
+  const old = new Map(before.votes.map(v => [v.eventKey, v.weight]));
+  const signals = after.votes.filter(v => !v.reason.startsWith("Tiebreaker:")).flatMap(v => {
+    const delta = (v.weight - (old.get(v.eventKey) ?? 0)) * (v.side === side ? 1 : -1);
+    return Math.abs(delta) > 0.00001 ? [{ label: v.reason, delta }] : [];
+  });
+  const read = readEntity(dob, [input.year, input.month, input.day], input.hour ?? null, false, true);
+  return { ...athlete, score, alignment: score > 0 ? "Aligned" : score < 0 ? "Caution" : "Mixed", lifePathLabel: show(read.lp), personalDayLabel: show(read.pd), propCalls: propCalloutsForPlayer(athlete.league, athlete.position), signals, input, ageCaution: sourceAgeCaution(athlete.dob ?? "", `${input.year}-${String(input.month).padStart(2,"0")}-${String(input.day).padStart(2,"0")}`) };
+}
+export function playerGematria(player: ScoredPlayerProp) {
+  const decode = decodeLearnedGematria(player.input);
+  return player.isHome ? decode.home : decode.away;
+}
+async function fetchRoster(league: string, game: ESPNGame, isHome: boolean, year: number): Promise<RosterAthlete[]> {
+  const info = getLeagueInfo(league), teamId = isHome ? game.homeTeamId : game.awayTeamId;
+  if (!info.espnPath || !teamId) throw new Error("Historical roster IDs unavailable for this matchup");
+  const key = `${info.espnPath}:${teamId}:${year}`, previous = cache.get(key);
+  const context = { opponentName: isHome ? game.awayTeam : game.homeTeam, opponentAbbr: isHome ? game.awayAbbr : game.homeAbbr, gameId: game.id, isHome };
+  if (previous && previous.expires > Date.now()) return previous.athletes.map(p => ({ ...p, ...context }));
+  const url = `${SITE}/${info.espnPath}/teams/${teamId}/roster?season=${year}`;
+  const response = await espnFetch(url);
+  if (!response.ok) throw new Error("Roster provider unavailable");
+  const data = await response.json();
+  if (!Array.isArray(data.athletes)) throw new Error("Roster feed unavailable");
+  const athletes: RosterAthlete[] = data.athletes.flatMap((g: any) => g.items ?? [g]).filter((a: any) => a.displayName || a.fullName).map((a: any) => ({ id: String(a.id ?? a.displayName), name: a.displayName ?? a.fullName, position: a.position?.abbreviation ?? "", jersey: a.jersey == null ? undefined : String(a.jersey), dob: dateTuple(a.dateOfBirth?.slice(0,10)) ? a.dateOfBirth.slice(0,10) : undefined, sourceUrl: a.links?.find((l: any) => l.href?.startsWith("https://") && l.rel?.includes("playercard"))?.href ?? url, status: a.status?.type ?? a.status?.name, teamId, teamName: isHome ? game.homeTeam : game.awayTeam, teamAbbr: isHome ? game.homeAbbr : game.awayAbbr, league, ...context }));
+  cache.set(key, { expires: Date.now() + 300000, athletes });
+  return athletes;
+}
+export async function loadAlignedPropsForGames(league: string, games: ESPNGame[], date: string, catalog: SportsCatalogRecord[], profile?: VoteInput["weightProfileOverride"], cancelled: () => boolean = () => false) {
+  const [year, month, day] = date.split("-").map(Number);
+  const players: ScoredPlayerProp[] = [], missing: RosterAthlete[] = [];
+  let totalScanned = 0, failedTeams = 0;
+  const tasks = games.flatMap(game => [{ game, isHome: false }, { game, isHome: true }]);
+  for (let i = 0; i < tasks.length && !cancelled(); i += 4) {
+    await Promise.all(tasks.slice(i, i + 4).map(async ({ game, isHome }) => {
+      let roster: RosterAthlete[];
+      try { roster = await fetchRoster(league, game, isHome, year); } catch { failedTeams++; return; }
+      if (cancelled()) return;
+      const raw = buildSportsInput(game, year, month, day, league, catalog);
+      const baseline: VoteInput = { ...raw, weightProfileOverride: profile, home: { ...raw.home, people: raw.home.people.filter(p => /^(coach|manager|owner|staff)$/.test(p.role)), gematriaPeople: [] }, away: { ...raw.away, people: raw.away.people.filter(p => /^(coach|manager|owner|staff)$/.test(p.role)), gematriaPeople: [] } };
+      for (let n = 0; n < roster.length; n++) {
+        if (cancelled()) return;
+        const source = roster[n];
+        if (!source) continue;
+        const stored = catalog.find(p => p.kind === "person" && normalizeSportsName(p.name) === normalizeSportsName(source.name));
+        const athlete = { ...source, dob: stored?.date ?? source.dob, jersey: stored?.jersey || source.jersey, sourceUrl: stored?.sourceUrl ?? source.sourceUrl };
+        totalScanned++;
+        const score = scorePlayerForGameDay(athlete, baseline);
+        if (score) players.push(score); else missing.push(athlete);
+        // Let input/scroll events run while full rosters are decoded.
+        if (n % 8 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+      }
+    }));
   }
-  const rosters = (await Promise.all(tasks)).flat();
-  const scored: ScoredPlayerProp[] = [];
-  let withDob = 0;
-  for (const athlete of rosters) {
-    if (athlete.dob) withDob += 1;
-    const oppMeta = getTeamMeta(athlete.opponentName);
-    const oppYear = oppMeta?.founded ? Number(String(oppMeta.founded).slice(0, 4)) || undefined : undefined;
-    const result = scorePlayerForGameDay(athlete, gameDateIso, oppYear);
-    if (result) scored.push(result);
-  }
-  scored.sort((a, b) => b.score - a.score || b.alignmentPct - a.alignmentPct);
-  return { players: scored, totalScanned: rosters.length, withDob };
+  players.sort((a,b) => b.score - a.score || a.name.localeCompare(b.name));
+  return { players, missing, totalScanned, failedTeams };
 }
