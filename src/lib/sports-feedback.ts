@@ -1,9 +1,48 @@
 import { runVotes, type VoteInput } from "./vote-decode";
-export type WinnerCorrection = { id: string; league: string; winner: "home" | "away"; input: VoteInput; correctedAt: string; settled: boolean };
+import type { ESPNGame } from "./espn";
+import { resolveSportsOrder } from "./sports-layer-policy";
+export type WinnerCorrection = { id: string; league: string; winner: "home" | "away"; input: VoteInput; correctedAt: string; settled: boolean; source?: "manual" | "scoreboard"; scores?: { home: number; away: number }; forecast?: { pick: "home" | "away" | null; capturedAt: string } };
+export type ResultObservation = { game: ESPNGame; input: VoteInput; forecast?: WinnerCorrection["forecast"] };
 export type SportsFeedback = { corrections: WinnerCorrection[]; leagues: Record<string, Record<string, number>>; report: string; pending?: string[] };
 export const EMPTY_FEEDBACK: SportsFeedback = { corrections: [], leagues: {}, report: "" };
 export function replaceCorrection(rows: WinnerCorrection[], row: WinnerCorrection): WinnerCorrection[] { return [...rows.filter(r => r.id !== row.id), row]; }
 export function acceptImprovedFit(before: boolean[], after: boolean[]): boolean { return before.length === after.length && after.filter(Boolean).length > before.filter(Boolean).length && before.every((hit, i) => !hit || after[i]); }
+
+/** Only a completed, valid two-way outcome is a corrected winner. */
+export function finalGameWinner(game: Pick<ESPNGame, "status" | "homeScore" | "awayScore">): "home" | "away" | null {
+  if (game.status !== "post" || !game.homeScore.trim() || !game.awayScore.trim()) return null;
+  const home = Number(game.homeScore), away = Number(game.awayScore);
+  if (!Number.isFinite(home) || !Number.isFinite(away) || home < 0 || away < 0 || home === away) return null;
+  return home > away ? "home" : "away";
+}
+
+/** Batch ingestion prevents simultaneous cards from dropping each other's results. */
+export function recordFinalWinners(rows: WinnerCorrection[], observations: ResultObservation[], observedAt: string): WinnerCorrection[] {
+  let next = rows;
+  for (const { game, input, forecast } of observations) {
+    const winner = finalGameWinner(game);
+    if (!winner || input.home.name !== game.homeTeam || input.away.name !== game.awayTeam) continue;
+    const id = `${game.league}:${game.id}`, existing = next.find(row => row.id === id);
+    // A user's settled correction always wins over an automatic feed.
+    if (existing?.settled && existing.source !== "scoreboard") continue;
+    const scores = { home: Number(game.homeScore), away: Number(game.awayScore) };
+    const reviewInput = existing?.forecast ? existing.input : input;
+    if (existing?.settled && existing.winner === winner && existing.scores?.home === scores.home && existing.scores.away === scores.away && JSON.stringify(existing.input) === JSON.stringify(reviewInput)) continue;
+    next = replaceCorrection(next, { id, league: game.league, winner, input: reviewInput, settled: true, source: "scoreboard", scores, correctedAt: observedAt, ...((existing?.forecast ?? forecast) ? { forecast: existing?.forecast ?? forecast } : {}) });
+  }
+  return next;
+}
+
+/** Explain the first deciding tier; outcomes never mutate the reading or its order. */
+export function reviewWinnerCorrection(row: WinnerCorrection) {
+  const read = runVotes(row.input), ordered = resolveSportsOrder(read.votes);
+  const pick = read.noPlay ? null : read.pick;
+  const status = !row.settled ? "pending" : pick === null ? "pass" : pick === row.winner ? "match" : "miss";
+  return { status, pick, priority: ordered.priority, conflict: ordered.conflict,
+    reasons: read.votes.filter(v => v.priority === ordered.priority).map(v => v.reason),
+    missing: read.audit.missingInputs,
+    forward: row.forecast ? { pick: row.forecast.pick, capturedAt: row.forecast.capturedAt, hit: row.forecast.pick === null ? null : row.forecast.pick === row.winner } : null };
+}
 
 export type TuningSample = { id: string; input: VoteInput; winner: "home" | "away" };
 

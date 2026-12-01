@@ -2,9 +2,8 @@ import { resolveSportsOrder, SPORTS_DAY_MOOD, OFFICIATING_UNCERTAINTY } from "./
 import { chineseSignFor } from "./chinese-new-year";
 import { calcPersonalDay, calcPersonalYear } from "./numerology";
 import { compat } from "./gg33";
-// Learned follows the user-specified hierarchy: numerology leads; zodiac and
-// planetary layers modify it; colors and full gematria remain supporting.
-import { pythagoreanValue } from "./numerology";
+// Order alone governs sports; names use first-letter/first-vowel seasoning only.
+import { sportsNameReading } from "./sports-name-reading";
 import { chineseYear, moonPhase, moonPhaseAt } from "./sports-decode";
 import { healingood } from "./healingood";
 import { colorsForDay } from "./colorology";
@@ -790,8 +789,8 @@ export function runVotes(inp: VoteInput): VoteResult {
     votes.push({ side, weight: 1, layer, reason, signalId: `${layer}/kept-${id}`, priority, eventKey: `${side}:${id}:${reason}` });
   };
   const reads: Record<Side, TeamRead> = {
-    home: { name: pythagoreanValue(inp.home.name), enemyYear: false, hits: [] },
-    away: { name: pythagoreanValue(inp.away.name), enemyYear: false, hits: [] },
+    home: { name: sportsNameReading(inp.home.name).firstLetter ?? { compound: 0, reduced: 0 }, enemyYear: false, hits: [] },
+    away: { name: sportsNameReading(inp.away.name).firstLetter ?? { compound: 0, reduced: 0 }, enemyYear: false, hits: [] },
   };
   const profile = (side: Side | "venue", role: string, name: string, date?: readonly [number, number, number], founding = false) => {
     const e: EntityProfile = { side, role, name };
@@ -818,6 +817,10 @@ export function runVotes(inp: VoteInput): VoteResult {
     if (["friend","soulmate","same"].includes(rel)) add(side, "Number pairs", id, `${label}: ${fmt(a)} vs ${fmt(b)} — ${rel}`, priority);
     if (["enemy","worst"].includes(rel)) add(other(side), "Number pairs", id, `${label}: ${fmt(a)} vs ${fmt(b)} — ${rel}`, priority);
   };
+  // User-confirmed November 29 read: team Life Path against Universal Day
+  // belongs to the leading day layer, not to seasoning or learned weights.
+  for (const side of ["home", "away"] as const)
+    pair(side, reads[side].lp, ud, `${inp[side].name} Life Path against Universal Day`, "team-lifepath-universal-day", 0);
   // Like dimensions only: birthday/founding day vs calendar day, year vs year, month vs month.
   for (const e of entities) {
     if (e.side === "venue") continue;
@@ -837,10 +840,10 @@ export function runVotes(inp: VoteInput): VoteResult {
         tone === "Beneficial" ? { id:"beneficial-date",  side, label:tone } : null;
       if (special) add(special.side, "Number pairs", special.id, `${e.name}: ${special.label} game date`, 3);
     }
-    for (const [label,text] of [["name-number",e.name],["first-letter",e.name.match(/[a-z]/i)?.[0]],["first-vowel",e.name.match(/[aeiou]/i)?.[0]]] as const) {
-      if (!text) continue;
-      const n=pythagoreanValue(text);
-      if(n.reduced===dom.reduced) add(side,"Stars & venue",label,`${e.name} ${label} ${fmt(n)} supports secondary ${fmt(dom)}`,8);
+    const nameRead = sportsNameReading(e.name);
+    for (const [label,n] of [["first-letter",nameRead.firstLetter],["first-vowel",nameRead.firstVowel]] as const) {
+      if (!n) continue;
+      if(n.reduced===dom.reduced) add(side,"Stars & venue",label,`${e.name} ${label} ${n.letter} = ${fmt(n)} supports secondary ${fmt(dom)}`,8);
     }
     const sg = e.yearSign;
     if (sg) {
@@ -871,10 +874,10 @@ export function runVotes(inp: VoteInput): VoteResult {
   for (const side of ["home", "away"] as const) {
     const lp = reads[side].lp;
     if (lp && city.lp && lp.reduced === city.lp.reduced) add(side, "Team core", "city-lifepath", `${inp[side].name} founding Life Path ${fmt(lp)} matches ${city.name} Life Path ${fmt(city.lp)} — Life Path against Life Path`, 7);
-    for (const [label, text] of [["name-number", inp[side].name], ["first-letter", inp[side].name.match(/[a-z]/i)?.[0]], ["first-vowel", inp[side].name.match(/[aeiou]/i)?.[0]]] as const) {
-      if (!text) continue;
-      const n = pythagoreanValue(text);
-      notes.push(`${inp[side].name} ${label}: ${fmt(n)}`);
+    const nameRead = sportsNameReading(inp[side].name);
+    for (const [label, n] of [["first-letter", nameRead.firstLetter], ["first-vowel", nameRead.firstVowel]] as const) {
+      if (!n) continue;
+      notes.push(`${inp[side].name} ${label}: ${n.letter} = ${fmt(n)} — seasoning only`);
       // Entity seasoning was already scored once above; this is display context only.
     }
   }

@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { ResearchReview } from "@/components/research-review";
 import { useSportsResearch } from "@/lib/use-sports-research";
 import { useSportsDocument } from "@/lib/use-sports-document";
-import { SportsTrainingProvider, useSportsTrainingInput, useSportsTrainingProfile, WinnerEditor } from "@/components/sports-training";
+import { SportsTrainingProvider, useSportsTrainingInput, useSportsTrainingProfile, WinnerEditor, useAutomaticWinners, useSportsResultRecorder, SportsOutcomeReview } from "@/components/sports-training";
 import { useState, useMemo, useEffect, useCallback, useRef, memo } from "react";
 import { ArrowLeft, ChevronDown, ChevronUp, RefreshCw, Loader2, AlertCircle, Calendar, Trophy, ChevronRight, ShieldCheck, Users, ScanLine } from "lucide-react";
 import { useLocation, useSearch } from "@/lib/wouter";
@@ -20,8 +20,6 @@ import { useOverrides } from "@/lib/date-overrides";
 import { buildMatchBrief, type MatchBrief, type Tone, type BriefEntity } from "@/lib/sports-brief";
 import { buildStoryReading, type StoryReading } from "@/lib/sports-story-reading";
 import { blendStoryPick, storyPushOn } from "@/lib/sports-story-blend";
-import { cipherLine, VENUE_ROLES, type GematriaDecode, type GematriaSideRead } from "@/lib/sports-gematria";
-import { decodeLearnedGematria } from "@/lib/learned-screenshot-signals";
 import { venueLocalHour, venueTimeZone } from "@/lib/sports-cycles";
 import { archivedOuts, buildSportsInput, withHistoricalNflStarters } from "@/lib/sports-matchup";
 import type { VoteInput } from "@/lib/vote-decode";
@@ -182,57 +180,6 @@ function StatusBadge({ status, detail }: { status: string; detail: string }) {
 function Pill({ children, tone = "muted" }: { children: React.ReactNode; tone?: "muted" | "primary" | "danger" }) {
   const cls = tone === "primary" ? "bg-primary/15 text-primary border-primary/30" : tone === "danger" ? "bg-destructive/15 text-destructive border-destructive/40" : "bg-muted text-muted-foreground border-border";
   return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${cls}`}>{children}</span>;
-}
-
-function GematriaSideBlock({ read }: { read: GematriaSideRead }) {
-  return (
-    <div className="rounded-lg border border-border bg-muted/30 p-3">
-      <p className="text-sm font-black text-foreground mb-1">{read.team}</p>
-      <ul className="space-y-1 mb-2">
-        {read.names.filter((row) => !VENUE_ROLES.has(row.role)).map((row) => (
-          <li key={`${row.role}-${row.name}`} className="text-[11px] text-foreground">
-            <span className="text-muted-foreground">{row.role} · {row.name}</span>
-            <br />
-            <span className="font-semibold">{cipherLine(row.ciphers)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="text-[11px] text-foreground"><span className="font-bold">Hits:</span> {read.hits.length ? read.hits.join("; ") : "none"}</p>
-      <p className="text-[11px] text-foreground"><span className="font-bold">Score:</span> {read.score >= 0 ? `+${read.score}` : read.score}</p>
-      <p className="text-[10px] text-muted-foreground">{read.parts}</p>
-    </div>
-  );
-}
-
-function GematriaBlock({ data }: { data: GematriaDecode }) {
-  return (
-    <div className="space-y-2">
-      <p className="text-[10px] font-bold tracking-[0.16em]" style={{ color: PURPLE }}>{data.title.toUpperCase()}</p>
-      <p className="text-[10px] text-muted-foreground">{data.dateLabel}. Five ciphers in the requested order; Learned uses this only as low-priority supporting evidence.</p>
-      <ul className="text-[10px] text-muted-foreground grid sm:grid-cols-2 gap-x-3">{data.dateCalculations.map(row=><li key={row.label}>{row.label}: <b>{row.value}</b></li>)}</ul>
-      {data.venueNames.length > 0 && (
-        <div className="rounded-lg border border-border bg-muted/30 p-3">
-          <p className="text-sm font-black text-foreground mb-1">Game location</p>
-          <ul className="space-y-1">
-            {data.venueNames.map((row) => (
-              <li key={`${row.role}-${row.name}`} className="text-[11px] text-foreground">
-                <span className="text-muted-foreground">{row.role} · {row.name}</span><br />
-                <span className="font-semibold">{cipherLine(row.ciphers)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <div className="grid md:grid-cols-2 gap-2">
-        <GematriaSideBlock read={data.away} />
-        <GematriaSideBlock read={data.home} />
-      </div>
-      <p className="text-[12px] font-bold text-foreground">Clash: {data.clash ? "Yes" : "No"}{data.clash ? ` — ${data.clashNote.replace(/^Yes — /, "")}` : ""}</p>
-      <p className="text-[10px] text-muted-foreground">Clash compares full Ordinal and Reverse totals. A shared single-digit reduction is not a clash.</p>
-      <p className="text-[12px] font-bold" style={{ color: data.ignored ? "hsl(var(--muted-foreground))" : PURPLE }}>Net Gematria Edge: {data.edge}</p>
-      <p className="text-[11px] text-foreground">{data.decision}</p>
-    </div>
-  );
 }
 
 function predictionTeamMeta(name: string, learned: boolean, catalog: SportsCatalogRecord[], league: string) {
@@ -451,6 +398,8 @@ function slateLeg(game: ESPNGame, year: number, month: number, day: number, leag
   });
   return {
     id: `${league}-${game.id}`,
+    gameId: game.id,
+    input: replayInput,
     league,
     pick: v.noPlay ? "Pass — no clear primary read" : finalPick === "home" ? game.homeTeam : game.awayTeam,
     pct,
@@ -644,6 +593,12 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
   const handlePeopleOverrideReset = () => {
     peopleDocument.change(null);
   };
+  const automaticResult = useMemo(() => {
+    if (autoLoading || !peopleDocument.ready || game.status !== "post") return [];
+    const saved = findSavedForwardPrediction(league, game.id, "learned");
+    return [{game, input: saved?.input ?? predictionInput, ...(saved ? {forecast: {pick: saved.output.noPlay ? null : saved.pick, capturedAt: saved.capturedAt}} : {})}];
+  }, [game, league, predictionInput, autoLoading, peopleDocument.ready]);
+  useAutomaticWinners(automaticResult);
   const recalculatedVotes = useMemo(() => runVotes(predictionInput), [predictionInput]);
   // Dev-only: expose replay inputs so weight tuning can use the exact app inputs.
   if (import.meta.env.DEV && typeof window !== "undefined" && game.status === "post") {
@@ -1117,6 +1072,7 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
 });
 
 function ForwardAccuracy({ mode, games }: { mode: SportsMode; games: ESPNGame[] }) {
+  const { record: recordWinners } = useSportsResultRecorder();
   const [report, setReport] = useState<ReturnType<typeof evaluateForward> | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -1174,6 +1130,10 @@ function ForwardAccuracy({ mode, games }: { mode: SportsMode; games: ESPNGame[] 
           if (alive) {
             settleForwardGames(list);
             settleBestSystemPlayGames(list);
+            recordWinners?.(list.flatMap(game => {
+              const saved = findSavedForwardPrediction(game.league, game.id, "learned");
+              return saved ? [{game, input: saved.input, forecast: {pick: saved.output.noPlay ? null : saved.pick, capturedAt: saved.capturedAt}}] : [];
+            }));
           }
         }));
       } catch {
@@ -1405,6 +1365,24 @@ function SportsPredictionBoard() {
   const catalog = useSportsCatalog();
   const activeSportGroup = SPORT_PICKER_GROUPS.find((group) => group.id === activeSport);
   const reportLeagues = activeSportGroup?.leagues ?? ALL_LEAGUES;
+  useEffect(() => {
+    const leagues = activeSportGroup?.leagues;
+    if (!leagues?.length) return;
+    let alive = true, busy = false;
+    const refreshResults = async () => {
+      if (busy || document.visibilityState === "hidden") return;
+      busy = true;
+      try {
+        for (const lg of leagues) {
+          const next = await fetchESPNGames(lg, month, day, year);
+          if (!alive) return;
+          setAllGames(current => ({ ...current, [lg]: next }));
+        }
+      } finally { busy = false; }
+    };
+    const timer = window.setInterval(() => { void refreshResults().catch(() => {}); }, 60000);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [activeSportGroup, month, day, year]);
   const weightVersion = "sports-order-only-v1";
   // Off-screen cards cannot refresh themselves after shared scoring inputs
   // change. Ignore old rows immediately, and let mounted cards republish.
@@ -1704,6 +1682,7 @@ function SportsPredictionBoard() {
       )}
 
       {code === "learned" && <>
+        <SportsOutcomeReview league={league} date={selectedDate} />
         <ForwardAccuracy mode={code} games={Object.entries(allGames).filter(([item]) => reportLeagues.includes(item)).flatMap(([, list]) => list)} />
         {dayReport.done > 0 && <div className="flex flex-wrap items-center justify-between gap-2 border-y border-border py-3 text-xs"><span className="text-muted-foreground">Today’s replay · {dayReport.hits}/{dayReport.done} correct</span><span className="font-bold text-primary">{dayReport.pct}%</span></div>}
         {rows.length > 0 && <section aria-label="Primary reads" className="space-y-3">

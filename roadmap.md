@@ -1,5 +1,11 @@
 # Roadmap
 
+- [x] Remove sports full-name/gematria totals; keep first-letter and first-vowel ordinal reduction as seasoning
+- [x] Automate final-winner capture and order-only mismatch review without rewriting forecasts or adding weights (visible schedules and saved pending forecasts; resumes on reopen)
+- [x] Inspect November 29 passes; expose first-tier conflicts; apply user-confirmed team Life Path vs Universal Day first
+- [x] Verify 10 real November 29 automatic winners, reload persistence, signed-in correction readback across fresh device contexts, desktop/phone Full Decode; full suite plus added tests passed
+- [ ] Cincinnati 33 input: waiting for confirmation of May 23, 1967 instead of stored May 24; both 7 and 33 currently pair friendly with Universal Day 5, so a distinguishing rule is also needed before forcing a winner
+
 - [x] Remove all sports weighting and automatic tuning; verify order-only picks, Chinese enemy-year precedence and seasoning-only support (112 tests; live NFL card and Full Decode checked). New signed-in correction-save check was not run because test-account access was declined.
 
 - [x] Apply kept sports factors, strict hierarchy and cycle boundaries to picks, props and tuning

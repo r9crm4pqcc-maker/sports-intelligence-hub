@@ -52,7 +52,8 @@ use the editor.
 - Date-type presentation derives from readDay tones through a shared formatter, without goal scoring. Why: the timing calendar and today's labels must use the same existing classification rules.
 - Sports people edits and approvals use authenticated Cloud documents with owner-only RLS, account-scoped local recovery and serialized debounced writes; manual edits remain higher priority than researched facts. Why: cross-device persistence must not mix users or overwrite corrections.
 - Western sign readings live in a shared browser-safe panel used by Western Chart, while life-path career stays in Life Path. Why: personal interpretations must not be duplicated in lookup categories.
-- Winner corrections remain saved independently of forecasts; do not start sports tuning workers or apply saved profiles. Why: result corrections must not change the order-only policy.
+- Batch-ingest final scoreboard winners into account-scoped feedback, preserving manual settled corrections and original pregame forecasts; reviews never tune or change the fixed order. Why: concurrent cards must not lose outcomes or turn retrospective reads into forward accuracy.
 - Trading learning reads completed Nasdaq stock/ETF sessions and Coinbase UTC crypto sessions, fits shared compatibility parts, stores weights and first forecasts per user, and excludes partial sessions and late observations from forward accuracy. Why: measured results stay separate from replay fit; index proxies and crypto benchmarks are disclosed.
 
 - Sports signals use stable kept-rule IDs and ordered resolution across boards and props; legacy weight overrides are inert. Why: removed factors and tuning cannot re-enter predictions.
+- Sports first-letter and first-vowel readings share a browser-safe ordinal digit-reduction helper across scorer and Full Decode; no full-name totals enter sports. Why: display and last-layer seasoning must use the same method.

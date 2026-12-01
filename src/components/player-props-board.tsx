@@ -4,12 +4,11 @@ import { Button } from "@/components/ui/button";
 import { UsDateInput } from "@/components/us-date-input";
 import { SportPicker, type SportPickerEntry } from "./sport-picker";
 import { fetchESPNGames, type ESPNGame } from "@/lib/espn";
-import { loadAlignedPropsForGames, playerGematria, type ScoredPlayerProp, type RosterAthlete } from "@/lib/player-props";
+import { loadAlignedPropsForGames, type ScoredPlayerProp, type RosterAthlete } from "@/lib/player-props";
 import { useSportsCatalog } from "@/lib/sports-catalog";
 import { useSportsTrainingProfile } from "./sports-training";
 import { displayDate } from "@/lib/display-date";
 import { computeFullDecode, FullDecode, parseDob } from "./FullDecode";
-import { cipherLine } from "@/lib/sports-gematria";
 
 export type PropSportOption = SportPickerEntry & { leagues: string[] };
 type Props = { selectedDate: string; sports: PropSportOption[]; sportId: string | null; onBack: () => void; onSportChange: (id: string) => void; onDateChange: (date: string) => void; onRefresh: () => void; refreshing: boolean };
@@ -72,7 +71,6 @@ export function PlayerPropsBoard({ selectedDate, sports, sportId, onBack, onSpor
 function PlayerCard({ player: p, rank }: { player: ScoredPlayerProp; rank: number }) {
   const [open, setOpen] = useState(false);
   const data = useMemo(() => open ? computeFullDecode([{ kind: "player", side: p.isHome ? "home" : "away", name: p.name, role: p.position === "QB" ? "quarterback" : "player", date: parseDob(p.dob), jersey: p.jersey, dateSourceUrl: p.sourceUrl }], [p.input.year,p.input.month,p.input.day], p.input.hour ?? null, {}, p.input.gameStartTime, p.input.venueTimeZone, true) : null, [open, p]);
-  const gematria = null;
   return <article className="min-w-0 rounded-lg border border-border bg-card p-4" data-testid="player-prop-card">
     <div className="flex items-start justify-between gap-3"><div className="min-w-0 flex gap-3"><span className="font-display text-xl font-bold text-primary">{rank.toString().padStart(2,"0")}</span><div className="min-w-0"><h3 className="font-display text-lg font-bold break-words">{p.name}</h3><p className="text-xs text-muted-foreground">{p.teamAbbr || p.teamName} · {p.position || "Player"}{p.jersey ? ` · #${p.jersey}` : ""}</p><p className="mt-1 text-xs text-muted-foreground">{p.isHome ? "vs" : "@"} {p.opponentAbbr || p.opponentName}</p></div></div><span className={`shrink-0 flex items-center gap-1 text-xs font-bold ${p.score < 0 ? "text-destructive" : "text-primary"}`}><Flame size={14} />{p.alignment}</span></div>
     <div className="mt-4 flex flex-wrap gap-2">{p.propCalls.map(call => <span key={call} className="text-xs font-semibold text-primary">{call}</span>)}</div>

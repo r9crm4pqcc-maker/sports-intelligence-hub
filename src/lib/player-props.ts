@@ -3,7 +3,6 @@ import { buildSportsInput } from "./sports-matchup";
 import { normalizeSportsName, dateTuple, type SportsCatalogRecord } from "./sports-catalog";
 import { runVotes, type VoteInput, type VotePerson } from "./vote-decode";
 import { readEntity, show } from "./full-decode";
-import { decodeLearnedGematria } from "./learned-screenshot-signals";
 import { resolveSportsOrder } from "./sports-layer-policy";
 
 const SITE = "https://site.api.espn.com/apis/site/v2/sports";
@@ -39,7 +38,7 @@ export function propCalloutsForPlayer(league: string, position: string): string[
 export function playerInput(athlete: RosterAthlete, baseline: VoteInput): VoteInput {
   const side = athlete.isHome ? "home" : "away";
   const person: VotePerson = { name: athlete.name, role: athlete.position === "QB" ? "quarterback" : /^(SP|RP|P)$/.test(athlete.position) && athlete.league === "MLB" ? "pitcher" : athlete.position === "G" && athlete.league === "NHL" ? "goalie" : "player", dob: athlete.dob, jersey: athlete.jersey, dateSourceUrl: athlete.sourceUrl };
-  return { ...baseline, [side]: { ...baseline[side], people: [...baseline[side].people, person], gematriaPeople: [person] } };
+  return { ...baseline, [side]: { ...baseline[side], people: [...baseline[side].people, person] } };
 }
 // Isolate the athlete's contribution using the SAME order-only production scorer.
 // Team/venue context is held constant; no invented prop probabilities or stat projections.
@@ -56,10 +55,6 @@ export function scorePlayerForGameDay(athlete: RosterAthlete, baseline: VoteInpu
   const signals = added.map(v => ({ label: v.reason, delta: v.side === side ? 1 : -1 }));
   const read = readEntity(dob, [input.year, input.month, input.day], input.hour ?? null, false, true);
   return { ...athlete, score, alignment: score > 0 ? "Aligned" : score < 0 ? "Caution" : "Mixed", lifePathLabel: show(read.lp), personalYearLabel: show(read.py), personalMonthLabel: show(read.pm), propCalls: propCalloutsForPlayer(athlete.league, athlete.position), signals, input, ageCaution: null };
-}
-export function playerGematria(player: ScoredPlayerProp) {
-  const decode = decodeLearnedGematria(player.input);
-  return player.isHome ? decode.home : decode.away;
 }
 async function fetchRoster(league: string, game: ESPNGame, isHome: boolean, year: number): Promise<RosterAthlete[]> {
   const info = getLeagueInfo(league), teamId = isHome ? game.homeTeamId : game.awayTeamId;

@@ -26,12 +26,20 @@ describe("Kept sports factors", () => {
     const r=runVotes(input); expect(r.universalDay).toEqual({compound:24,reduced:6});
     expect(r.dayOfMonth).toEqual({compound:30,reduced:3}); expect(r.universalMonth).toEqual({compound:12,reduced:3}); expect(r.universalYear).toEqual({compound:10,reduced:1});
   });
-  it("uses only retained reusable rule IDs, with no Life Path-to-day crossing",()=>{
-    const allowed=["universal-day-six","secondary-day","personal-year","personal-month","opponent-trine","opponent-clash","enemy-year","year-trine","month-trine","month-clash","lucky","jersey","city-lifepath","name-number","first-letter","first-vowel","color-support","lifepath-team","lifepath-opponent","fatal-date","challenging-date","soulmate-date","beneficial-date"];
+  it("uses only retained rule IDs including the subsequently confirmed team Life Path-to-day reading",()=>{
+    const allowed=["team-lifepath-universal-day","universal-day-six","secondary-day","personal-year","personal-month","opponent-trine","opponent-clash","enemy-year","year-trine","month-trine","month-clash","lucky","jersey","city-lifepath","first-letter","first-vowel","color-support","lifepath-team","lifepath-opponent","fatal-date","challenging-date","soulmate-date","beneficial-date"];
     const r=runVotes(input); expect(r.votes.length).toBeGreaterThan(0);
     for(const v of r.votes) expect(allowed).toContain(v.signalId?.split("/kept-")[1]);
   });
   it("keeps special dates free and unlocked",()=>expect(SPORTS_SPECIAL_DATES_ENABLED).toBe(true));
+  it("reads the user's 33-to-5 friendship in the leading Universal Day layer on November 29",()=>{
+    const r=runVotes({...input,day:29,home:{...input.home,name:"Cincinnati Bengals",founded:[1967,5,23]},away:{name:"Opponent",people:[]}});
+    expect(r.universalDay.reduced).toBe(5);
+    expect(r.reads.home.lp).toEqual({compound:33,reduced:33});
+    const signal=r.votes.find(v=>v.signalId==="Number pairs/kept-team-lifepath-universal-day");
+    expect(signal?.side).toBe("home"); expect(signal?.priority).toBe(0);
+    expect(signal?.reason).toContain("33 vs 32/5 — friend");
+  });
   it("scores an exact birthday as a beneficial date without any access gate",()=>{
     const r=runVotes({...input,year:2026,month:9,day:17});
     const v=r.votes.find(v=>v.signalId==="Number pairs/kept-beneficial-date" && v.reason.startsWith("Patrick Mahomes"));

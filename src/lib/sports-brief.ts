@@ -38,7 +38,7 @@ export interface MatchBrief { doing: DoingRow[]; sections: BriefSection[]; upgra
 export function buildMatchBrief(v: VoteResult, entities: BriefEntity[], names: { home: string; away: string; month: number }): MatchBrief {
   const lines = (layer: string): BriefLine[] => v.votes.filter(x=>x.layer===layer).map(x=>({ tone: "info", text: `${names[x.side]}: ${x.reason}` }));
   const chart: BriefLine[] = entities.filter(e=>e.lp).map(e=>({ tone: "info", text: `${e.name} Life Path ${e.lp ? fmt(e.lp) : "unknown"}` }));
-  chart.push({ tone: "info", text: "Life Path compares with Life Path; day compares with day." });
+  chart.push({ tone: "info", text: "Team Life Path against Universal Day leads; secondary day, Personal Year and Personal Month follow." });
   return {
     doing: v.steps.map(s=>({ label:s.label, edge:s.edge ? names[s.edge] : "Even", reason:s.reason })),
     sections: [

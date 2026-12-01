@@ -5,7 +5,7 @@ import { findSportsCatalogRecord } from "@/lib/sports-catalog";
 import { learningActive } from "@/lib/sports-learning";
 import { recordVibrations } from "@/lib/sports-record-vibrations";
 import { learnedColorLabel, teamLogoColorCodeLabel } from "@/lib/sports-color-code";
-import { pythagoreanValue } from "@/lib/numerology";
+import { sportsNameReading } from "@/lib/sports-name-reading";
 import { SPORTS_DAY_MOOD, OFFICIATING_UNCERTAINTY } from "@/lib/sports-layer-policy";
 
 export interface DecodeEntity { kind: "team" | "player" | "city" | "stadium"; side: "home" | "away" | "venue"; name: string; unavailable?: boolean; role?: string; date?: Tri; dateSourceUrl?: string; lineupSourceUrl?: string; lineupSourceUpdated?: string; jersey?: string; record?: string; streak?: string; h2h?: string; homeRecord?: string; awayRecord?: string; colors?: string[] }
@@ -30,8 +30,9 @@ export function decodeEntityLines(e: DecodeEntity, r: CycleRead | null): string[
     `Personal Year: ${value(r=>show(r.py))}`, `Personal Month: ${value(r=>show(r.pm))}`,
     `Chinese Year: ${value(r=>r.yearP)}`, `Chinese Month: ${value(r=>r.monthP)}`,
     `Lucky Number: ${value(r=>r.lucky)}`);
-  for (const [label, text] of [["Name Number", e.name], ["First Letter", e.name.match(/[a-z]/i)?.[0]], ["First Vowel", e.name.match(/[aeiou]/i)?.[0]]] as const) {
-    out.push(`${label}: ${text ? `${text} · ${show(pythagoreanValue(text))}` : "not available"}`);
+  const nameRead = sportsNameReading(e.name);
+  for (const [label, n] of [["First Letter", nameRead.firstLetter], ["First Vowel", nameRead.firstVowel]] as const) {
+    out.push(`${label}: ${n ? `${n.letter} · ${show(n)} · seasoning only` : "not available"}`);
   }
   if (e.kind === "player") out.push(`Jersey Number: ${e.jersey ?? (/owner|coach|manager|staff/.test(e.role || "") ? "not applicable" : "not available from verified roster")}`);
   if (e.kind === "team") {
