@@ -1,17 +1,12 @@
 // @ts-nocheck
-import { Button } from "@/components/ui/button";
-import { ResearchReview } from "@/components/research-review";
-import { useSportsResearch } from "@/lib/use-sports-research";
-import { useSportsDocument } from "@/lib/use-sports-document";
-import { SportsTrainingProvider, useSportsTrainingInput, useSportsTrainingProfile, WinnerEditor, useAutomaticWinners, useSportsResultRecorder, SportsOutcomeReview } from "@/components/sports-training";
 import { useState, useMemo, useEffect, useCallback, useRef, memo } from "react";
-import { ArrowLeft, ChevronDown, ChevronUp, RefreshCw, Loader2, AlertCircle, Calendar, Trophy, ChevronRight, ShieldCheck, Users, ScanLine } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, RefreshCw, Loader2, AlertCircle, Calendar } from "lucide-react";
 import { useLocation, useSearch } from "@/lib/wouter";
 import { clearESPNGamesCache, fetchESPNGames, fetchFanDuelBoard, fetchOuts, getLeagueInfo, fetchFighterDob, type ESPNGame, type OddsBlock } from "@/lib/espn";
 import { getTeamMeta } from "@/lib/sports-data";
 import { getVerifiedSportsCatalogSnapshot, getLearnedLocationMeta, getLearnedPeopleForTeam, getLearnedTeamMeta, useSportsCatalog, normalizeSportsName, type SportsCatalogRecord } from "@/lib/sports-catalog";
 import { fetchAutoMatchup, fetchInternationalLastFiveRecords, type AutoMatchup, type AutoPerson, type InternationalRecentRecords } from "@/lib/espn-auto";
-import { stepHitRates, outcomeFromScore, LEARNING_UPDATED_EVENT, type SportsMode } from "@/lib/sports-learning";
+import { layerWeights, setSportsMode, sportsMode, stepHitRates, outcomeFromScore, LEARNING_UPDATED_EVENT, type SportsMode } from "@/lib/sports-learning";
 import { calcAthletePersonalDay } from "@/lib/numerology";
 import { runVotes, TEAM_COLORS, fmt, colorNumsLabel, confidenceBand, chineseSign, learnedNumberRelation, numberRelation, type VoteResult } from "@/lib/vote-decode";
 import { FullDecode, computeFullDecode, parseDob, type DecodeEntity } from "@/components/FullDecode";
@@ -20,18 +15,14 @@ import { useOverrides } from "@/lib/date-overrides";
 import { buildMatchBrief, type MatchBrief, type Tone, type BriefEntity } from "@/lib/sports-brief";
 import { buildStoryReading, type StoryReading } from "@/lib/sports-story-reading";
 import { blendStoryPick, storyPushOn } from "@/lib/sports-story-blend";
+import { cipherLine, type GematriaDecode, type GematriaSideRead } from "@/lib/sports-gematria";
+import { decodeLearnedGematria } from "@/lib/learned-screenshot-signals";
 import { venueLocalHour, venueTimeZone } from "@/lib/sports-cycles";
 import { archivedOuts, buildSportsInput, withHistoricalNflStarters } from "@/lib/sports-matchup";
 import type { VoteInput } from "@/lib/vote-decode";
-import { GamePeopleEditor } from "@/components/game-people-editor";
-import {
-  applyPeopleOverrides,
-  getGamePeopleOverride,
-  saveGamePeopleOverride,
-  seedOverridesFromInput,
-  type GamePeopleOverride,
-} from "@/lib/sports-people-overrides";
 import { captureForwardPick, downloadForwardArchive, evaluateForward, findSavedForwardPrediction, FORWARD_UPDATED_EVENT, readForwardArchive, settleForwardGames } from "@/lib/sports-forward";
+import { sportsWeightSnapshot } from "@/lib/sports-weights";
+import { decodeGame, loadOrderedStore, recordPick, recordResult, saveOrderedStore } from "@/lib/ordered-decode";
 import { backupBetDecision, conventionalComparisons, decodeMarketUnderdog, readCurrentMarket } from "@/lib/backup-analysis";
 import { INTERNATIONAL_SOCCER_LEAGUES } from "@/lib/sports-international";
 import { SportsPageHeader } from "@/components/sports-page-header";
@@ -182,6 +173,44 @@ function Pill({ children, tone = "muted" }: { children: React.ReactNode; tone?: 
   return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${cls}`}>{children}</span>;
 }
 
+function GematriaSideBlock({ read }: { read: GematriaSideRead }) {
+  return (
+    <div className="rounded-lg border border-border bg-muted/30 p-3">
+      <p className="text-sm font-black text-foreground mb-1">{read.team}</p>
+      <ul className="space-y-1 mb-2">
+        {read.names.map((row) => (
+          <li key={`${row.role}-${row.name}`} className="text-[11px] text-foreground">
+            <span className="text-muted-foreground">{row.role} · {row.name}</span>
+            <br />
+            <span className="font-semibold">{cipherLine(row.ciphers)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-[11px] text-foreground"><span className="font-bold">Hits:</span> {read.hits.length ? read.hits.join("; ") : "none"}</p>
+      <p className="text-[11px] text-foreground"><span className="font-bold">Score:</span> {read.score >= 0 ? `+${read.score}` : read.score}</p>
+      <p className="text-[10px] text-muted-foreground">{read.parts}</p>
+    </div>
+  );
+}
+
+function GematriaBlock({ data }: { data: GematriaDecode }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-[10px] font-bold tracking-[0.16em]" style={{ color: PURPLE }}>{data.title.toUpperCase()}</p>
+      <p className="text-[10px] text-muted-foreground">{data.dateLabel}. Five ciphers in the requested order; Learned uses this only as low-priority supporting evidence.</p>
+      <ul className="text-[10px] text-muted-foreground grid sm:grid-cols-2 gap-x-3">{data.dateCalculations.map(row=><li key={row.label}>{row.label}: <b>{row.value}</b></li>)}</ul>
+      <div className="grid md:grid-cols-2 gap-2">
+        <GematriaSideBlock read={data.away} />
+        <GematriaSideBlock read={data.home} />
+      </div>
+      <p className="text-[12px] font-bold text-foreground">Clash: {data.clash ? "Yes" : "No"}{data.clash ? ` — ${data.clashNote.replace(/^Yes — /, "")}` : ""}</p>
+      <p className="text-[10px] text-muted-foreground">Clash compares full Ordinal and Reverse totals. A shared single-digit reduction is not a clash.</p>
+      <p className="text-[12px] font-bold" style={{ color: data.ignored ? "hsl(var(--muted-foreground))" : PURPLE }}>Net Gematria Edge: {data.edge}</p>
+      <p className="text-[11px] text-foreground">{data.decision}</p>
+    </div>
+  );
+}
+
 function predictionTeamMeta(name: string, learned: boolean, catalog: SportsCatalogRecord[], league: string) {
   return learned ? getLearnedTeamMeta(name, catalog, league) : getTeamMeta(name);
 }
@@ -329,7 +358,7 @@ function catalogDecodePeople(
     asEntity(owner, "owner", "Owner not in verified source"),
   ];
 }
-function slateLeg(game: ESPNGame, year: number, month: number, day: number, league: string, ov: ReturnType<typeof useOverrides>, learned = false, catalog: SportsCatalogRecord[] = [], codeMode: SportsMode = "learned", weightProfileOverride?: VoteInput["weightProfileOverride"]) {
+function slateLeg(game: ESPNGame, year: number, month: number, day: number, league: string, ov: ReturnType<typeof useOverrides>, learned = false, catalog: SportsCatalogRecord[] = [], codeMode: SportsMode = "learned") {
   const analysisGame = pregameGameForReplay(game, learned && codeMode === "learned");
   const scoringCatalog = learned && game.status === "post" ? getVerifiedSportsCatalogSnapshot(catalog) : catalog;
   const saved = learned ? savedLearnedReplay(league, game.id, game.status, codeMode) : null;
@@ -349,8 +378,7 @@ function slateLeg(game: ESPNGame, year: number, month: number, day: number, leag
     buildSportsInput(analysisGame, year, month, day, league, scoringCatalog, null, {}, {}, codeMode),
     game,
   );
-  const baseReplayInput = saved?.input ? withHistoricalNflStarters(saved.input, game) : currentInput;
-  const replayInput = weightProfileOverride && codeMode !== "backup" ? { ...baseReplayInput, weightProfileOverride } : baseReplayInput;
+  const replayInput = saved?.input ? withHistoricalNflStarters(saved.input, game) : currentInput;
   const v = runVotes(learned ? replayInput : {
     year, month, day, league, eventName: game.eventName, hour: kickoff,
     home: side(game.homeTeam, homeMeta, game.homeRecord),
@@ -388,7 +416,7 @@ function slateLeg(game: ESPNGame, year: number, month: number, day: number, leag
   const allow = gapHit(v.votes, finalPick);
   const hs = Number(game.homeScore), as = Number(game.awayScore);
   const scored = game.status === "post" && Number.isFinite(hs) && Number.isFinite(as);
-  const result: "hit" | "miss" | "push" | "open" = !scored ? "open" : v.noPlay || hs === as ? "push" : (hs > as ? "home" : "away") === finalPick ? "hit" : "miss";
+  const result: "hit" | "miss" | "push" | "open" = !scored ? "open" : hs === as ? "push" : (hs > as ? "home" : "away") === finalPick ? "hit" : "miss";
   const backupReplayDecision = backupBetDecision({
     // Completed games are evaluated as if the prediction were made pregame.
     // Live games are not retroactively treated as actionable picks.
@@ -398,10 +426,8 @@ function slateLeg(game: ESPNGame, year: number, month: number, day: number, leag
   });
   return {
     id: `${league}-${game.id}`,
-    gameId: game.id,
-    input: replayInput,
     league,
-    pick: v.noPlay ? "Pass — no clear primary read" : finalPick === "home" ? game.homeTeam : game.awayTeam,
+    pick: finalPick === "home" ? game.homeTeam : game.awayTeam,
     pct,
     allow,
     result,
@@ -453,10 +479,6 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
   const useMatchupFeed = !isFight && game.status !== "post";
   const [auto, setAuto] = useState<AutoMatchup | null>(() => useMatchupFeed ? autoMatchupCache.get(autoKey) ?? null : null);
   const [autoLoading, setAutoLoading] = useState(() => useMatchupFeed && !autoMatchupCache.has(autoKey));
-  const overrideKey = `${league}:${year}-${month}-${day}:${game.awayTeam}@${game.homeTeam}`;
-  const peopleDocument = useSportsDocument<GamePeopleOverride | null>("people", overrideKey, null, () => getGamePeopleOverride(overrideKey));
-  const peopleOverride = peopleDocument.value;
-  const [openPeopleEditor, setOpenPeopleEditor] = useState(false);
   const [historicalRecent, setHistoricalRecent] = useState<InternationalRecentRecords | null>(
     () => isInternationalSoccer && game.status === "post"
       ? internationalRecentRecordsCache.get(autoKey) ?? null
@@ -527,7 +549,7 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
         : "player";
   const kickoff = useMemo(() => venueLocalHour(game.startTime, venueMeta.city || auto?.venueCity, venueMeta.stadium || game.venue), [game.startTime, venueMeta.city, venueMeta.stadium, auto?.venueCity, game.venue]);
   const kickoffZone = useMemo(() => venueTimeZone(venueMeta.city || auto?.venueCity, venueMeta.stadium || game.venue), [venueMeta.city, venueMeta.stadium, auto?.venueCity, game.venue]);
-  const basePredictionInput = useMemo<VoteInput>(() => {
+  const predictionInput = useMemo<VoteInput>(() => {
     if (learned) return savedLearnedPrediction?.input
       ? withHistoricalNflStarters(savedLearnedPrediction.input, game)
       : withHistoricalNflStarters(
@@ -573,39 +595,13 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
       stadium: venueMeta.stadium, city: venueMeta.city,
     };
   }, [analysisGame, game, year, month, day, auto, outs, league, dobs, kickoff, learned, codeMode, scoringCatalog, learningRevision, savedLearnedPrediction]);
-  const researchInput = useMemo(() => applyPeopleOverrides(basePredictionInput, peopleOverride), [basePredictionInput, peopleOverride]);
-  const researched = useSportsResearch(researchInput, !autoLoading && peopleDocument.ready);
-  const untunedInput = useMemo<VoteInput>(
-    () => applyPeopleOverrides(researched.input, peopleOverride),
-    [researched.input, peopleOverride],
-  );
-  const predictionInput = useSportsTrainingInput(untunedInput);
-  const editorPeopleValue = useMemo<GamePeopleOverride>(
-    () => peopleOverride ?? {
-      away: seedOverridesFromInput(researched.input.away.people),
-      home: seedOverridesFromInput(researched.input.home.people),
-    },
-    [peopleOverride, researched.input],
-  );
-  const handlePeopleOverrideChange = (next: GamePeopleOverride) => {
-    peopleDocument.change(next);
-  };
-  const handlePeopleOverrideReset = () => {
-    peopleDocument.change(null);
-  };
-  const automaticResult = useMemo(() => {
-    if (autoLoading || !peopleDocument.ready || game.status !== "post") return [];
-    const saved = findSavedForwardPrediction(league, game.id, "learned");
-    return [{game, input: saved?.input ?? predictionInput, ...(saved ? {forecast: {pick: saved.output.noPlay ? null : saved.pick, capturedAt: saved.capturedAt}} : {})}];
-  }, [game, league, predictionInput, autoLoading, peopleDocument.ready]);
-  useAutomaticWinners(automaticResult);
   const recalculatedVotes = useMemo(() => runVotes(predictionInput), [predictionInput]);
   // Dev-only: expose replay inputs so weight tuning can use the exact app inputs.
   if (import.meta.env.DEV && typeof window !== "undefined" && game.status === "post") {
     const w = window as unknown as { __lcReplay?: Record<string, unknown> };
     (w.__lcReplay ??= {})[`${league}|${game.id}`] = { league, id: game.id, input: predictionInput, game: { startTime: game.startTime, homeScore: game.homeScore, awayScore: game.awayScore, homeTeam: game.homeTeam, awayTeam: game.awayTeam } };
   }
-  const v = recalculatedVotes;
+  const v = codeMode === "learned" ? recalculatedVotes : savedLearnedPrediction?.output ?? recalculatedVotes;
   // Older frozen picks may predate the audit shape; keep the pick immutable,
   // but use the current calculated audit wherever a presentational audit is needed.
   const effectiveAudit = v.audit ?? recalculatedVotes.audit;
@@ -663,19 +659,32 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
   const story = useMemo(() => learned && codeMode === "learned" && storyPushOn(league) ? storyFor(full, v, game, league, year, month, day, true) : null,
     [full, v, game, league, year, month, day, learned, codeMode]);
   const blended = blendStoryPick(league, { home: totalHome, away: totalAway, pick: recalculatedPick }, story);
-  const finalPick: "home" | "away" = recalculatedPick;
+  // Learned Code pick: ordered decode (no weights, no PASS). Falls back to the old pick only if a founding date is missing.
+  const orderedDecode = useMemo(() => {
+    const home = predictionInput.home.founded;
+    const away = predictionInput.away.founded;
+    if (!home || !away) return null;
+    const input = {
+      id: String(game.id),
+      date: [predictionInput.year, predictionInput.month, predictionInput.day] as [number, number, number],
+      home: { name: game.homeTeam, founded: home, color: predictionInput.home.colors?.[0] },
+      away: { name: game.awayTeam, founded: away, color: predictionInput.away.colors?.[0] },
+    };
+    return { input, result: decodeGame(input) };
+  }, [predictionInput, game.id, game.homeTeam, game.awayTeam]);
+  const finalPick: "home" | "away" = codeMode === "learned" ? (orderedDecode?.result.pick ?? blended.pick) : savedLearnedPrediction?.pick ?? recalculatedPick;
   const pickName = finalPick === "home" ? game.homeTeam : game.awayTeam;
   const brief = useMemo(() => {
     const signOf = (name: string) => v.entities.find((e) => e.name === name)?.yearSign;
     const mapped: BriefEntity[] = full.reads.map((x) => ({
       side: x.e.side, kind: x.e.kind, name: x.e.name, role: x.e.role, jersey: x.e.jersey, date: x.e.date,
-      yearSign: x.r ? chineseSign(x.r.date[0], x.r.date[1], x.r.date[2]) : signOf(x.e.name), lp: x.r?.lp, py:x.r?.py,pm:x.r?.pm,
-      lucky: x.r?.lucky,
+      yearSign: x.r ? chineseSign(x.r.date[0]) : signOf(x.e.name), lp: x.r?.lp, pd: x.r?.pd, py:x.r?.py,pm:x.r?.pm,pw:x.r?.pw,ph:x.r?.hourKnown ? x.r.ph : undefined,
+      lucky: x.r?.lucky, matrix: x.r?.matrix,recordStats:x.e.kind==="team" ? {record:x.e.record,streak:x.e.streak,h2h:x.e.h2h,home:x.e.homeRecord,away:x.e.awayRecord}:undefined,
     }));
     return buildMatchBrief(v, mapped, { home: game.homeTeam, away: game.awayTeam, month });
   }, [v, full, game.homeTeam, game.awayTeam, month]);
 
-  const gem = null;
+  const gem = useMemo(() => decodeLearnedGematria(predictionInput), [predictionInput]);
   const stackGap = Math.abs(totalHome - totalAway);
   const split = splitPct(totalHome, totalAway);
   const homePct = split.homePct;
@@ -684,10 +693,14 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
   const allow = gapHit(v.votes, finalPick);
   const isFinal = game.status === "post";
   const outcome = isFinal ? outcomeFromScore(Number(game.homeScore), Number(game.awayScore)) : null;
-  const hit = !v.noPlay && outcome && outcome !== "draw" ? outcome === finalPick : null;
-  const cardPickName = v.noPlay ? "Pass — no clear primary read" : pickName;
-  const verdict = v.noPlay ? "PASS — no clear primary read." : `ORDERED READ: ${pickName}. Numbers → Chinese signs → founding date and city. Colors, lucky and jersey numbers are support only.`;
-  const learnedResultLabel = v.noPlay ? "PASS" : outcome === "draw"
+  const hit = outcome && outcome !== "draw" ? outcome === finalPick : null;
+  const cardPickName = pickName;
+  const verdict = codeMode === "backup"
+    ? `DECODE PICK ${pickName}. Vote share only — not a win-probability estimate. ${game.awayTeam} ${awayPct}% · ${game.homeTeam} ${homePct}%.`
+    : codeMode === "learned" && orderedDecode
+      ? `PICK ${pickName}. Decided by ${orderedDecode.result.decider} · ${orderedDecode.result.confidence} confidence.`
+      : `PICK ${pickName}. ${game.awayTeam} ${awayPct}% · ${game.homeTeam} ${homePct}%.`;
+  const learnedResultLabel = outcome === "draw"
     ? "PUSH"
     : hit === null
       ? "RESULT UNAVAILABLE"
@@ -695,8 +708,17 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
   const venueName = learned ? venueMeta.stadium ?? game.venue ?? "Venue" : game.venue ?? homeMeta?.stadium ?? "Venue";
   const when = kickLabel(game.startTime);
 
+  // Learning log: store each pick, then the real winner once the game is final. Read back by the lessons view.
   useEffect(() => {
-    if (autoLoading || v.noPlay) return;
+    if (codeMode !== "learned" || !orderedDecode) return;
+    const store = loadOrderedStore();
+    recordPick(store, orderedDecode.input, orderedDecode.result);
+    if (outcome === "home" || outcome === "away") recordResult(store, String(game.id), outcome);
+    saveOrderedStore(store);
+  }, [orderedDecode, outcome, codeMode, game.id]);
+
+  useEffect(() => {
+    if (autoLoading) return;
     try {
       if (codeMode !== "learned") return;
       captureForwardPick(game, "learned", predictionInput, v,
@@ -716,16 +738,16 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
     onReady?.({
       id: `${league}-${game.id}`,
       matchup: `${game.awayTeam} vs ${game.homeTeam}`,
-      pick: cardPickName,
+      pick: pickName,
       pct: pickPct,
       allow,
       open: game.status !== "post",
       venue: venueName,
       time: when,
       record: `${game.awayAbbr} ${game.awayRecord || "—"} · ${game.homeAbbr} ${game.homeRecord || "—"}`,
-      result: !isFinal ? "open" : v.noPlay || !outcome || outcome === "draw" ? "push" : outcome === finalPick ? "hit" : "miss",
+      result: !isFinal ? "open" : !outcome || outcome === "draw" ? "push" : outcome === finalPick ? "hit" : "miss",
     });
-  }, [autoLoading, league, game.id, cardPickName, v.noPlay, pickPct, allow, game.status, outcome, finalPick, venueName, when, onReady]);
+  }, [autoLoading, league, game.id, pickName, pickPct, allow, game.status, outcome, finalPick, venueName, when, onReady]);
 
   const result = isFinal ? learnedResultLabel : null;
   const qualified = isBest(pickPct, allow);
@@ -734,7 +756,7 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
     value.moneylineHome || value.moneylineAway || value.spreadHome || value.spreadAway || value.overUnder
   ));
   const book = hasLines(fd) ? fd : hasLines(game.odds) ? game.odds : null;
-  const marketPlay = !v.noPlay && codeMode === "learned" && game.status !== "in" ? bestSystemPlay({
+  const marketPlay = codeMode === "learned" && game.status !== "in" ? bestSystemPlay({
     game,
     // Do not mistake live/closing prices for the pregame line. The archive
     // does not contain saved historical spread/total prices.
@@ -820,48 +842,51 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
   const fullPart=(part)=> <FullDecode part={part} title={`${game.awayTeam} @ ${game.homeTeam} · ${month}/${day}/${year}`} data={full} homeName={game.homeTeam} awayName={game.awayTeam} verdict={verdict} editable={!learned} headToHead={{allTime:auto?.allTimeSeries,season:auto?.seasonSeries}} partThreeTitle={isFight ? "FIGHTERS & COACHES" : undefined} />;
 
   return (
-    <article className="rounded-lg border border-border bg-card overflow-hidden" data-testid="match-card">
-      <div className="p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
-          <span className="text-xs text-muted-foreground">{league} · {when || "Time pending"}</span>
-          <StatusBadge status={game.status} detail={game.statusDetail} />
-        </div>
-        <div className="space-y-3 py-4">
-          {(["away", "home"] as const).map(side => {
-            const name = side === "away" ? game.awayTeam : game.homeTeam;
-            const abbr = side === "away" ? game.awayAbbr : game.homeAbbr;
-            const logo = side === "away" ? game.awayLogo : game.homeLogo;
-            const record = side === "away" ? displayRecord(analysisGame.awayRecord, awayRecent) : displayRecord(analysisGame.homeRecord, homeRecent);
-            return <div key={side} className="flex items-center gap-3">
-              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-md bg-muted">
-                {logo ? <img src={logo} alt="" loading="lazy" className="h-9 w-9 object-contain" onError={event => { event.currentTarget.style.display = "none"; }} /> : <span className="text-xs font-bold text-primary">{abbr}</span>}
-              </div>
-              <div className="min-w-0 flex-1"><h2 className="font-display text-base font-bold leading-snug">{name}</h2><p className="text-xs text-muted-foreground">{side === "away" ? "Away" : "Home"}</p></div>
-              {isFinal && <span className="font-display text-xl font-bold tabular-nums">{side === "away" ? game.awayScore : game.homeScore}</span>}
-            </div>;
-          })}
-        </div>
-        <div className="flex items-center justify-between gap-3 border-y border-primary/25 bg-primary/5 -mx-4 px-4 py-3 sm:-mx-5 sm:px-5">
-          <div className="min-w-0"><p className="text-[10px] uppercase font-bold text-muted-foreground">Sports Code read</p>
-            <p className="mt-1 text-lg font-display font-bold text-primary" data-testid="learned-pick" data-away={game.awayTeam} data-home={game.homeTeam} data-away-score={game.awayScore ?? ""} data-home-score={game.homeScore ?? ""} data-status={game.status}>{cardPickName}</p>
+    <div className="rounded-2xl overflow-hidden" style={{ background: "hsl(var(--background))", border: qualified ? "1px solid hsl(var(--primary))" : "1px solid hsl(var(--primary) / 0.28)" }}>
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[15px] font-black text-foreground leading-tight">{game.awayTeam} <span className="font-medium text-muted-foreground">vs</span> {game.homeTeam}</p>
+            <p className="text-[11px] mt-1 text-muted-foreground">{venueName}{when ? ` · ${when}` : ""}</p>
           </div>
-          <div className="shrink-0 text-right">
-            <span className="text-xs font-bold uppercase text-primary">{v.noPlay ? "Pass" : "Ordered read"}</span>
+          <div className="text-right shrink-0">
+            <p className="text-3xl font-black leading-none" style={{ color: YELLOW }}>{learned && orderedDecode ? orderedDecode.result.confidence.toUpperCase() : `${pickPct}%`}</p>
+            <p className="text-[9px] mt-1 tracking-widest text-muted-foreground">{codeMode === "backup" ? "LEGACY SCORE · NOT ODDS" : isFinal ? "LEARNED CODE" : confidenceBand(Math.round(pickPct)).toUpperCase()}</p>
           </div>
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">{venueName}</p>
+        <div className="mt-3 flex items-end justify-between gap-3">
+          <div>
+            <p className="text-[9px] uppercase tracking-[0.16em] text-muted-foreground">Record</p>
+            <p className="text-[12px] text-foreground mt-0.5">{game.awayAbbr} {displayRecord(analysisGame.awayRecord, awayRecent)}</p>
+            <p className="text-[12px] text-foreground">{game.homeAbbr} {displayRecord(analysisGame.homeRecord, homeRecent)}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-[9px] uppercase tracking-[0.16em] text-muted-foreground">{codeMode === "backup" ? "Backup side" : isFinal ? "Learned Code pick" : "Pick"}</p>
+            <p className="text-[13px] font-black" style={{ color: YELLOW }} data-testid="learned-pick" data-away={game.awayTeam} data-home={game.homeTeam} data-away-score={game.awayScore ?? ""} data-home-score={game.homeScore ?? ""} data-status={game.status}>{cardPickName}</p>
+            {codeMode === "learned" && isFinal && savedLearnedPrediction && (
+              <p className="text-[9px] mt-1 text-muted-foreground">
+                Re-decoded with the frozen pregame inputs; original pick retained for comparison: {savedLearnedPrediction.pick === "home" ? game.homeTeam : game.awayTeam}
+              </p>
+            )}
+            {codeMode === "backup" && (
+              <p className="text-[9px] mt-0.5 font-bold tracking-wide" style={{ color: backupDecision.label === "NO BET" ? "hsl(var(--muted-foreground))" : YELLOW }}>
+                {backupDecisionText}
+              </p>
+            )}
+          {result ? (
+            <p className="text-[10px] mt-1 font-bold" style={{ color: hit === null ? "hsl(var(--muted-foreground))" : hit ? GREEN : ROSE }}>{result}</p>
+          ) : <StatusBadge status={game.status} detail={game.statusDetail} />}
+          </div>
+        </div>
         {(book || game.archivedOut || awayOut.length || homeOut.length || starter) && (
-          <details className="mt-3 border-t border-border pt-3 text-xs">
-            <summary className="cursor-pointer text-muted-foreground">Lines & team news</summary>
-            <div className="mt-3 space-y-3">
-              {book && <><p className="text-muted-foreground">{book.book || "Game feed"} · Moneyline</p><div className="grid grid-cols-2 gap-3"><p>{game.awayAbbr} <b className="ml-2 text-primary">{book.moneylineAway || "—"}</b></p><p>{game.homeAbbr} <b className="ml-2 text-primary">{book.moneylineHome || "—"}</b></p></div><p className="text-muted-foreground">Spread {game.awayAbbr} {book.spreadAway || "—"} / {game.homeAbbr} {book.spreadHome || "—"} · Total {book.overUnder || "—"}</p></>}
-              {starter && <p>{league === "NHL" ? "Goalie" : "Pitcher"}: {starter}</p>}
-              {(game.archivedOut || awayOut.length || homeOut.length) && <p className="leading-relaxed text-muted-foreground">Out: {game.archivedOut ?? `${game.awayAbbr}: ${awayOut.join(", ") || "none"} · ${game.homeAbbr}: ${homeOut.join(", ") || "none"}`}</p>}
-            </div>
-          </details>
+          <div className="mt-3 text-[11px] text-foreground space-y-0.5">
+            {book && <p>{book.book || "Line"} {game.awayAbbr} {book.moneylineAway || "—"} {book.spreadAway || ""} · {game.homeAbbr} {book.moneylineHome || "—"} {book.spreadHome || ""}{book.overUnder ? ` · ${book.overUnder}` : ""}</p>}
+            {starter && <p>{league === "NHL" ? "Goalie" : "Pitcher"} {starter}</p>}
+            {(game.archivedOut || awayOut.length || homeOut.length) && <p>Out {game.archivedOut ?? `${game.awayAbbr}: ${awayOut.join(", ") || "none"} · ${game.homeAbbr}: ${homeOut.join(", ") || "none"}`}</p>}
+          </div>
         )}
         {displayMarketPlay && (
-          <details className="mt-3 border-t border-border pt-3"><summary className="cursor-pointer text-xs text-muted-foreground">Market recommendation</summary><div className="mt-3 space-y-1">
+          <div className="mt-3 rounded-lg px-3 py-2.5" style={{ background: "hsl(var(--primary) / 0.08)", border: "1px solid hsl(var(--primary) / 0.25)" }}>
             <p className="text-[9px] font-bold tracking-[0.14em]" style={{ color: YELLOW }}>
               {isFinal && !savedMarketPlay ? "HISTORICAL LINES UNAVAILABLE" : "BEST SYSTEM PLAY"}
             </p>
@@ -887,31 +912,17 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
                 ? "Original spread and total lines were not saved, so alternate-market results cannot be checked."
                 : marketPlay?.note}
             </p>
-          </div></details>
+          </div>
         )}
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <Button variant="outline" aria-expanded={openDecode} onClick={() => setOpenDecode(v => !v)} className="text-xs border-primary/40 text-primary hover:bg-primary/10 hover:text-primary"><ScanLine />{openDecode ? "Hide Full Decode" : "Full Decode"}</Button>
-          <Button type="button" onClick={() => setOpenPeopleEditor((v) => !v)} className={`rounded-lg py-2 text-[11px] font-bold tracking-[0.12em] border transition-colors ${openPeopleEditor || peopleOverride ? "bg-primary/15 text-primary border-primary/50" : "bg-muted text-foreground border-border hover:border-primary/50"}`}>
-            <Users />{openPeopleEditor ? "Close People" : "Edit People"}
-          </Button>
-        </div>
-        {researched.status && <p className="text-[10px] text-muted-foreground mt-2" role="status">{researched.status}</p>}
-        <ResearchReview facts={researched.facts} isVerified={researched.isVerified} onVerify={researched.verify} missingCount={researched.missingCount} verificationStatus={researched.verificationStatus} onRetry={researched.retry} />
-        {codeMode === "learned" && <WinnerEditor id={`${league}:${game.id}`} input={predictionInput} settled={game.status === "post"} actual={outcome === "home" || outcome === "away" ? outcome : null} frozen={findSavedForwardPrediction(league, game.id, "learned")?.input} />}
-        {openPeopleEditor && (
-          <><p role="status" className="mt-2 text-xs text-muted-foreground">{peopleDocument.ready ? peopleDocument.status : "Loading saved people…"}</p><fieldset disabled={!peopleDocument.ready}><GamePeopleEditor
-            awayTeam={game.awayTeam}
-            homeTeam={game.homeTeam}
-            value={editorPeopleValue}
-            hasCustomOverride={!!peopleOverride}
-            onChange={handlePeopleOverrideChange}
-            onReset={handlePeopleOverrideReset}
-          /></fieldset>{peopleDocument.status.includes("failed") && <Button variant="outline" onClick={() => peopleDocument.change(peopleDocument.value)}>Retry save</Button>}</>
-        )}
+        <button type="button" onClick={() => setOpenDecode((v) => !v)} className="mt-3 w-full rounded-lg py-2 text-[11px] font-bold tracking-[0.12em]" style={{ background: "hsl(var(--muted))", color: "hsl(var(--foreground))", border: "1px solid hsl(var(--border))" }}>
+          {openDecode ? "HIDE FULL DECODE" : "SHOW FULL DECODE"}
+        </button>
         {openDecode && (
           <div className="mt-3 space-y-2">
             <Fold title="Verdict" startOpen>
               <p className="text-xs font-bold text-foreground mb-2">{verdict}</p>
+              <p className="text-[11px] text-foreground">{finalPick === "away" ? "PICK" : "OTHER"} {game.awayTeam} {awayPct}%</p>
+              <p className="text-[11px] text-foreground mb-2">{finalPick === "home" ? "PICK" : "OTHER"} {game.homeTeam} {homePct}%</p>
               {v.alerts.map((a, i) => <p key={i} className="text-xs font-bold text-destructive">⚠ {a}</p>)}
               <ul className="mt-2 space-y-1">
                 {brief.doing.map((row) => (
@@ -958,7 +969,7 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
                         <span className="text-[10px] font-bold text-foreground">{vote.side === "home" ? game.homeTeam : game.awayTeam}</span>
                         <span className="text-[9px] text-muted-foreground">{vote.signalId}</span>
                         <span className="text-[9px] text-muted-foreground">
-                          Order position {(vote.priority ?? 0) + 1}
+                          {(vote.baseWeight ?? vote.weight).toFixed(2)} × {(vote.weightMultiplier ?? 1).toFixed(2)} = {(vote.appliedWeight ?? vote.weight).toFixed(2)} · {vote.weightSource ?? "unscaled"}
                         </span>
                       </div>
                       <p className="mt-0.5 text-[10px] text-foreground">{vote.reason}</p>
@@ -966,6 +977,24 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
                     </div>
                   ))}
                 </div>
+              </Fold>
+            )}
+            {codeMode === "backup" && (
+              <Fold title="Conventional Game Analysis">
+                <p className="mb-2 text-[10px] text-muted-foreground">Record, form, splits, rest, injury count, and H2H are context only; missing values stay unavailable. International-team last-five records are shown as W-D-L before kickoff.</p>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[360px] text-left text-[10px]">
+                    <thead className="text-muted-foreground"><tr><th className="py-1 pr-2">Factor</th><th className="py-1 pr-2">{game.homeTeam}</th><th className="py-1">{game.awayTeam}</th></tr></thead>
+                    <tbody>{conventionalRows.map((row) => (
+                      <tr key={row.label} className="border-t border-border">
+                        <th className="py-1 pr-2 font-medium text-muted-foreground">{row.label}</th>
+                        <td className="py-1 pr-2 text-foreground">{row.home}</td>
+                        <td className="py-1 text-foreground">{row.away}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+                <p className="mt-2 text-[9px] text-muted-foreground">Season record: ESPN scoreboard · international last five: ESPN match history before kickoff · other unavailable fields are not inferred.</p>
               </Fold>
             )}
             {codeMode === "backup" && (
@@ -1026,7 +1055,7 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
             <Fold title="Game Energies">{fullPart("game")}</Fold>
             <Fold title="Teams">
               {fullPart("team")}
-              
+              <BriefChunk brief={brief} titles={["Record vibration"]} />
             </Fold>
             <Fold title={isFight ? "Fighters & Coaches" : "Key Players, Coaches & Owners"}>
               {fullPart("player")}
@@ -1061,18 +1090,17 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
             <Fold title="Location Decode">
               {fullPart("city")}
               {fullPart("stadium")}
-              <BriefChunk brief={brief} titles={["Venue and city for each side", "Colorology", "Stadium founding vs each team"]} />
+              <BriefChunk brief={brief} titles={["Venue and city for each side", "Colorology", "Hour cycle", "Stadium founding vs each team"]} />
             </Fold>
-            <Fold title="Officiating"><BriefChunk brief={brief} titles={["Officiating"]} /></Fold>
+            <Fold title="Gematria"><GematriaBlock data={gem} /></Fold>
           </div>
         )}
       </div>
-    </article>
+    </div>
   );
 });
 
 function ForwardAccuracy({ mode, games }: { mode: SportsMode; games: ESPNGame[] }) {
-  const { record: recordWinners } = useSportsResultRecorder();
   const [report, setReport] = useState<ReturnType<typeof evaluateForward> | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -1130,10 +1158,6 @@ function ForwardAccuracy({ mode, games }: { mode: SportsMode; games: ESPNGame[] 
           if (alive) {
             settleForwardGames(list);
             settleBestSystemPlayGames(list);
-            recordWinners?.(list.flatMap(game => {
-              const saved = findSavedForwardPrediction(game.league, game.id, "learned");
-              return saved ? [{game, input: saved.input, forecast: {pick: saved.output.noPlay ? null : saved.pick, capturedAt: saved.capturedAt}}] : [];
-            }));
           }
         }));
       } catch {
@@ -1151,8 +1175,9 @@ function ForwardAccuracy({ mode, games }: { mode: SportsMode; games: ESPNGame[] 
 
 function HitRatePanel() {
   const [r, setR] = useState<ReturnType<typeof stepHitRates> | null>(null);
+  const [weights, setWeights] = useState<Record<string, number>>({});
   useEffect(() => {
-    const pull = () => { setR(stepHitRates()); };
+    const pull = () => { setR(stepHitRates()); setWeights(layerWeights()); };
     pull();
     const t = setInterval(pull, 5000);
     return () => clearInterval(t);
@@ -1163,7 +1188,7 @@ function HitRatePanel() {
       <p className="text-sm text-foreground mb-3">Overall: <b>{r.hits}/{r.total}</b>{r.total ? ` (${Math.round(100 * r.hits / r.total)}%)` : ""}.</p>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         {Object.entries(r.steps).map(([k, s]) => (
-          <div key={k} className="rounded-lg bg-muted/40 p-2"><p className="text-[10px] text-muted-foreground">{k}</p><p className="text-sm font-bold text-foreground">{s.hits}/{s.total} · {s.total ? Math.round(100 * s.hits / s.total) : 0}%</p></div>
+          <div key={k} className="rounded-lg bg-muted/40 p-2"><p className="text-[10px] text-muted-foreground">{k}{weights[k] != null ? ` · ×${weights[k].toFixed(2)}` : ""}</p><p className="text-sm font-bold text-foreground">{s.hits}/{s.total} · {s.total ? Math.round(100 * s.hits / s.total) : 0}%</p></div>
         ))}
       </div>
     </div>
@@ -1204,8 +1229,7 @@ function AthletePersonalDayCard({ month, day, year }: { month: number; day: numb
   );
 }
 
-export default function SportsPredictionPage() { return <SportsTrainingProvider><SportsPredictionBoard /></SportsTrainingProvider>; }
-function SportsPredictionBoard() {
+export default function SportsPredictionPage() {
   const [location, setLocation] = useLocation();
   const search = useSearch();
   const [mounted, setMounted] = useState(false);
@@ -1268,7 +1292,7 @@ function SportsPredictionBoard() {
   const [refreshRevision, setRefreshRevision] = useState(0);
   const [prices, setPrices] = useState<Record<string, OddsBlock>>({});
   const [outs, setOuts] = useState<Record<string, string[]>>({});
-  useEffect(() => { setMounted(true); setCode("learned"); }, []);
+  useEffect(() => { setMounted(true); setCode(sportsMode()); }, []);
   useEffect(() => {
     const refreshLearnedPicks = () => setLearningRevision((revision) => revision + 1);
     window.addEventListener(LEARNING_UPDATED_EVENT, refreshLearnedPicks);
@@ -1365,25 +1389,7 @@ function SportsPredictionBoard() {
   const catalog = useSportsCatalog();
   const activeSportGroup = SPORT_PICKER_GROUPS.find((group) => group.id === activeSport);
   const reportLeagues = activeSportGroup?.leagues ?? ALL_LEAGUES;
-  useEffect(() => {
-    const leagues = activeSportGroup?.leagues;
-    if (!leagues?.length) return;
-    let alive = true, busy = false;
-    const refreshResults = async () => {
-      if (busy || document.visibilityState === "hidden") return;
-      busy = true;
-      try {
-        for (const lg of leagues) {
-          const next = await fetchESPNGames(lg, month, day, year);
-          if (!alive) return;
-          setAllGames(current => ({ ...current, [lg]: next }));
-        }
-      } finally { busy = false; }
-    };
-    const timer = window.setInterval(() => { void refreshResults().catch(() => {}); }, 60000);
-    return () => { alive = false; window.clearInterval(timer); };
-  }, [activeSportGroup, month, day, year]);
-  const weightVersion = "sports-order-only-v1";
+  const weightVersion = sportsWeightSnapshot(code).version;
   // Off-screen cards cannot refresh themselves after shared scoring inputs
   // change. Ignore old rows immediately, and let mounted cards republish.
   const boardContext = useMemo(() => ({}), [month, day, year, code, catalog, learningRevision, refreshRevision, weightVersion]);
@@ -1404,16 +1410,15 @@ function SportsPredictionBoard() {
   }, [fetchAll]);
   // Heavy decode runs once per slate and only for the open sport; card updates
   // merge in cheaply below instead of re-decoding every game in every sport.
-  const trainingProfile = useSportsTrainingProfile();
   const baseBooks = useMemo(() => {
     const by: Record<string, ReturnType<typeof slateLeg>[]> = {};
     if (!activeSportGroup) return by;
     for (const lg of activeSportGroup.leagues) {
       const list = allGames[lg];
-      if (list) by[lg] = list.map((g) => slateLeg(g, year, month, day, lg, ov, true, catalog, code, trainingProfile));
+      if (list) by[lg] = list.map((g) => slateLeg(g, year, month, day, lg, ov, true, catalog, code));
     }
     return by;
-  }, [allGames, year, month, day, code, ov, learningRevision, catalog, activeSportGroup, trainingProfile]);
+  }, [allGames, year, month, day, code, ov, learningRevision, catalog, activeSportGroup]);
   const books = useMemo(() => {
     const by: Record<string, ReturnType<typeof slateLeg>[]> = {};
     for (const [lg, legs] of Object.entries(baseBooks)) {
@@ -1572,14 +1577,14 @@ function SportsPredictionBoard() {
   const best = rows.filter((r) => r.open && isBest(r.pct, r.allow)).sort((a, b) => (b.allow ?? b.pct) - (a.allow ?? a.pct));
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="max-w-7xl space-y-5">
       <SportsPageHeader
         eyebrow="Sports AI"
         title={`${activeSportGroup.label} · Game Day`}
-        description=""
+        description="Open a matchup to see this sport’s pick and full decode."
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="outline"
+        <button
           type="button"
           onClick={showSportPicker}
           className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-muted px-3 text-[11px] font-semibold text-muted-foreground transition hover:border-primary/60 hover:text-foreground"
@@ -1587,8 +1592,18 @@ function SportsPredictionBoard() {
         >
           <ArrowLeft size={13} aria-hidden="true" />
           All sports
-        </Button>
-        <span className="text-xs font-bold text-primary">Sports Code · Order only</span>
+        </button>
+        <div className="flex rounded-xl overflow-hidden" style={{ border: "1px solid hsl(var(--border))" }}>
+          {(["learned", "backup"] as const).map((m) => (
+            <button key={m} onClick={() => { setSportsMode(m); setCode(m); }}
+              className="px-3 py-2 text-[11px] tracking-wide"
+              style={code === m
+                ? { background: YELLOW, color: "hsl(var(--primary-foreground))", fontWeight: 800 }
+                : { background: "hsl(var(--background))", color: YELLOW, fontWeight: 600 }}>
+              {m === "learned" ? "Learned Code" : "Backup SportsCode"}
+            </button>
+          ))}
+        </div>
         <p className="text-[11px] text-muted-foreground" data-testid="active-league-slate-count">
           {month}/{day}/{year} · {leagueInfo.label} · {leagueCounts[league] ?? 0} games
         </p>
@@ -1625,9 +1640,9 @@ function SportsPredictionBoard() {
           <input id="sports-game-date" type="date" value={selectedDate} onChange={(event) => updateRoute({ date: event.target.value })}
             className="mt-1 block h-10 rounded-lg border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none [color-scheme:dark] focus:border-primary/60" />
         </label>
-        <Button variant="outline" size="icon" aria-label="Refresh games" onClick={refreshSlate} className="text-muted-foreground">
+        <button aria-label="Refresh games" onClick={refreshSlate} className="mb-0.5 p-2 rounded-lg text-muted-foreground" style={{ border: "1px solid hsl(var(--border))" }}>
           <RefreshCw size={14} className={slateLoading ? "animate-spin" : ""} />
-        </Button>
+        </button>
       </div>
 
       {activeSportGroup.leagues.length > 1 && (
@@ -1644,17 +1659,20 @@ function SportsPredictionBoard() {
               {sportLiveLeagues.map((item) => {
                 const active = league === item;
                 return (
-                  <Button variant={active ? "default" : "outline"}
+                  <button
                     key={item}
                     type="button"
                     onClick={() => chooseLeague(item)}
                     aria-pressed={active}
                     aria-label={`${item} ${leagueCounts[item] ?? 0}`}
                     className="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors"
+                    style={active
+                      ? { background: YELLOW, color: "hsl(var(--primary-foreground))" }
+                      : { background: "hsl(var(--muted))", color: "hsl(var(--foreground))", border: "1px solid hsl(var(--border))" }}
                     data-testid={`button-select-league-${item.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`}
                   >
                     {item}<span className="ml-1.5 text-[10px] opacity-60">{leagueCounts[item] ?? 0}</span>
-                  </Button>
+                  </button>
                 );
               })}
             </div>
@@ -1681,24 +1699,69 @@ function SportsPredictionBoard() {
         </div>
       )}
 
-      {code === "learned" && <>
-        <SportsOutcomeReview league={league} date={selectedDate} />
-        <ForwardAccuracy mode={code} games={Object.entries(allGames).filter(([item]) => reportLeagues.includes(item)).flatMap(([, list]) => list)} />
-        {dayReport.done > 0 && <div className="flex flex-wrap items-center justify-between gap-2 border-y border-border py-3 text-xs"><span className="text-muted-foreground">Today’s replay · {dayReport.hits}/{dayReport.done} correct</span><span className="font-bold text-primary">{dayReport.pct}%</span></div>}
-        {rows.length > 0 && <section aria-label="Primary reads" className="space-y-3">
-          <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-bold font-display uppercase"><Trophy size={16} className="text-primary" />Primary reads</h2><span className="text-[10px] text-muted-foreground">Moneyline · Order only</span></div>
-          <ol className="divide-y divide-border rounded-lg border border-border bg-card">
-            {[...rows].sort((a,b) => b.pct - a.pct).slice(0,3).map((row,i) => <li key={row.id} className="flex items-center gap-3 px-4 py-3"><span className="w-5 shrink-0 text-xl font-display font-bold text-primary">{i+1}</span><div className="min-w-0 flex-1"><p className="text-sm font-bold">{row.pick}</p><p className="text-[11px] text-muted-foreground">{row.matchup}</p></div><span className="text-xs text-primary shrink-0">{row.pick.startsWith("Pass") ? "Pass" : "Ordered"}</span></li>)}
+      {code === "learned" && <div className="rounded-xl p-3" style={{ background: "hsl(var(--background))", border: "1px solid hsl(var(--primary))" }}>
+          {dayReport.done + dayReport.open > 0 && <>
+          <p title="Completed Learned Code picks graded against their final results." className="text-[10px] font-bold tracking-[0.18em]" style={{ color: YELLOW }}>LEARNED CODE ACCURACY · {activeSportGroup.label} · {month}/{day}/{year}</p>
+          <p aria-label={`Learned Code day accuracy: ${dayReport.hits} of ${dayReport.done}, ${dayReport.pct} percent`} className="text-2xl font-black text-foreground mt-1"><span className="text-[10px] font-bold tracking-[0.14em] text-muted-foreground">LEARNED CODE</span> {dayReport.done ? `${dayReport.hits}/${dayReport.done}` : "—"} <span className="text-[14px]" style={{ color: YELLOW }}>{dayReport.done ? `${dayReport.pct}%` : "no finals yet"}</span></p>
+          <p className="text-[11px] text-muted-foreground mt-1">{dayReport.leagues.map(([lg, r]) => `${lg} ${r.hits}/${r.done}`).join(" · ") || "Waiting on games."}{dayReport.open ? ` · ${dayReport.open} still open` : ""}</p>
+          </>}
+          <ForwardAccuracy mode={code} games={Object.entries(allGames).filter(([item]) => reportLeagues.includes(item)).flatMap(([, list]) => list)} />
+      </div>}
+      {code === "learned" && allLegs.length > 0 && (
+        <div className="rounded-xl p-3" style={{ background: "hsl(var(--background))", border: "1px solid hsl(var(--primary))" }}>
+          <p className="text-[10px] font-bold tracking-[0.18em] mb-2" style={{ color: YELLOW }}>{activeSportGroup.label.toUpperCase()} PARLAY · {month}/{day}/{year}</p>
+          <ol className="space-y-1">
+            {allLegs.map((r, i) => (
+              <li key={r.id} className="flex justify-between gap-3 text-[12px] text-foreground">
+                <span>{i + 1}. {r.league} · {r.pick}</span>
+                <span className="font-bold" style={{ color: r.result === "hit" ? GREEN : r.result === "miss" ? ROSE : YELLOW }}>{r.allow != null && r.allow >= 75 ? Math.round(r.allow) : r.pct}%{r.result === "hit" ? " · HIT" : r.result === "miss" ? " · MISS" : ""}</span>
+              </li>
+            ))}
           </ol>
-        </section>}
-      </>}
-      <div className="flex items-center justify-between border-t border-border pt-4"><h2 className="font-display text-sm font-bold uppercase">Matchups</h2><span className="text-xs text-muted-foreground">{games.length} games</span></div>
+        </div>
+      )}
+
+      {code === "learned" && sportParlays.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-[10px] font-bold tracking-[0.18em]" style={{ color: YELLOW }}>BEST {activeSportGroup.label.toUpperCase()} PLAYS</p>
+          {sportParlays.map(({ lg, legs }) => (
+            <div key={lg} className="rounded-xl p-3" style={{ background: "hsl(var(--background))", border: "1px solid hsl(var(--primary) / 0.45)" }}>
+              <p className="text-[11px] font-black mb-1" style={{ color: YELLOW }}>{lg}</p>
+              <ol className="space-y-1">
+                {legs.map((r, i) => (
+                  <li key={r.id} className="flex justify-between gap-3 text-[12px] text-foreground">
+                    <span>{i + 1}. {r.pick} <span className="text-muted-foreground">· {r.matchup}</span></span>
+                    <span className="font-bold shrink-0" style={{ color: r.result === "hit" ? GREEN : r.result === "miss" ? ROSE : YELLOW }}>{r.allow != null && r.allow >= 75 ? Math.round(r.allow) : r.pct}%{r.result === "hit" ? " · HIT" : r.result === "miss" ? " · MISS" : ""}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {code === "learned" && best.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-[10px] font-bold tracking-[0.18em]" style={{ color: YELLOW }}>BEST PLAYS · {league}</p>
+          {best.map((r) => (
+            <div key={r.id} className="rounded-xl px-3 py-2.5 flex items-center justify-between" style={{ background: "hsl(var(--background))", border: "1px solid hsl(var(--primary))" }}>
+              <div>
+                <p className="text-[13px] font-bold text-foreground">{r.matchup}</p>
+                <p className="text-[10px] text-muted-foreground">{r.venue}{r.time ? ` · ${r.time}` : ""} · {r.record}</p>
+                <p className="text-[12px] font-bold mt-0.5" style={{ color: YELLOW }}>PICK: {r.pick}</p>
+              </div>
+              <p className="text-2xl font-black" style={{ color: YELLOW }}>{r.allow != null && r.allow >= 75 ? Math.round(r.allow) : r.pct}%</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       {sportLiveLeagues.length > 0 && (games.length === 0 && currentSlateLoading ? (
         <div className="rounded-2xl p-10 text-center"><Loader2 size={22} className="animate-spin mx-auto mb-2" style={{ color: YELLOW }} /><p className="text-sm text-muted-foreground">Loading {leagueInfo.label}</p></div>
       ) : games.length === 0 ? (
         <div className="rounded-2xl p-8 text-center"><AlertCircle size={20} className="mx-auto mb-2" style={{ color: ROSE }} /><p className="text-sm text-foreground">{failedFeeds.includes(league) ? `Could not load ${leagueInfo.label} games. Use Refresh games to retry.` : `No games loaded for ${leagueInfo.label} on ${month}/${day}/${year}.`}</p></div>
       ) : (
-        <div className="grid items-start gap-4 xl:grid-cols-2">
+        <div className="space-y-3">
           {games.map((g, i) => <GameCard key={`${code}-${currentSlateScope}-${league}-${weightVersion}-${refreshRevision}-${g.id}`} game={g} year={year} month={month} day={day} idx={i} league={league} learned={true} codeMode={code} learningRevision={learningRevision} refreshRevision={refreshRevision} onReady={code === "learned" ? onReady : undefined} prices={prices} outs={outs} catalog={catalog} />)}
         </div>
       ))}
