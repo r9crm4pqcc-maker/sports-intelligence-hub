@@ -22,6 +22,7 @@ import { archivedOuts, buildSportsInput, withHistoricalNflStarters } from "@/lib
 import type { VoteInput } from "@/lib/vote-decode";
 import { captureForwardPick, downloadForwardArchive, evaluateForward, findSavedForwardPrediction, FORWARD_UPDATED_EVENT, readForwardArchive, settleForwardGames } from "@/lib/sports-forward";
 import { sportsWeightSnapshot } from "@/lib/sports-weights";
+import { decodeGame, loadOrderedStore, recordPick, recordResult, saveOrderedStore } from "@/lib/ordered-decode";
 import { backupBetDecision, conventionalComparisons, decodeMarketUnderdog, readCurrentMarket } from "@/lib/backup-analysis";
 import { INTERNATIONAL_SOCCER_LEAGUES } from "@/lib/sports-international";
 import { SportsPageHeader } from "@/components/sports-page-header";
@@ -658,7 +659,20 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
   const story = useMemo(() => learned && codeMode === "learned" && storyPushOn(league) ? storyFor(full, v, game, league, year, month, day, true) : null,
     [full, v, game, league, year, month, day, learned, codeMode]);
   const blended = blendStoryPick(league, { home: totalHome, away: totalAway, pick: recalculatedPick }, story);
-  const finalPick: "home" | "away" = codeMode === "learned" ? blended.pick : savedLearnedPrediction?.pick ?? recalculatedPick;
+  // Learned Code pick: ordered decode (no weights, no PASS). Falls back to the old pick only if a founding date is missing.
+  const orderedDecode = useMemo(() => {
+    const home = predictionInput.home.founded;
+    const away = predictionInput.away.founded;
+    if (!home || !away) return null;
+    const input = {
+      id: String(game.id),
+      date: [predictionInput.year, predictionInput.month, predictionInput.day] as [number, number, number],
+      home: { name: game.homeTeam, founded: home, color: predictionInput.home.colors?.[0] },
+      away: { name: game.awayTeam, founded: away, color: predictionInput.away.colors?.[0] },
+    };
+    return { input, result: decodeGame(input) };
+  }, [predictionInput, game.id, game.homeTeam, game.awayTeam]);
+  const finalPick: "home" | "away" = codeMode === "learned" ? (orderedDecode?.result.pick ?? blended.pick) : savedLearnedPrediction?.pick ?? recalculatedPick;
   const pickName = finalPick === "home" ? game.homeTeam : game.awayTeam;
   const brief = useMemo(() => {
     const signOf = (name: string) => v.entities.find((e) => e.name === name)?.yearSign;
@@ -683,7 +697,9 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
   const cardPickName = pickName;
   const verdict = codeMode === "backup"
     ? `DECODE PICK ${pickName}. Vote share only — not a win-probability estimate. ${game.awayTeam} ${awayPct}% · ${game.homeTeam} ${homePct}%.`
-    : `PICK ${pickName}. ${game.awayTeam} ${awayPct}% · ${game.homeTeam} ${homePct}%.`;
+    : codeMode === "learned" && orderedDecode
+      ? `PICK ${pickName}. Decided by ${orderedDecode.result.decider} · ${orderedDecode.result.confidence} confidence.`
+      : `PICK ${pickName}. ${game.awayTeam} ${awayPct}% · ${game.homeTeam} ${homePct}%.`;
   const learnedResultLabel = outcome === "draw"
     ? "PUSH"
     : hit === null
@@ -691,6 +707,15 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
       : hit ? "HIT" : "MISS";
   const venueName = learned ? venueMeta.stadium ?? game.venue ?? "Venue" : game.venue ?? homeMeta?.stadium ?? "Venue";
   const when = kickLabel(game.startTime);
+
+  // Learning log: store each pick, then the real winner once the game is final. Read back by the lessons view.
+  useEffect(() => {
+    if (codeMode !== "learned" || !orderedDecode) return;
+    const store = loadOrderedStore();
+    recordPick(store, orderedDecode.input, orderedDecode.result);
+    if (outcome === "home" || outcome === "away") recordResult(store, String(game.id), outcome);
+    saveOrderedStore(store);
+  }, [orderedDecode, outcome, codeMode, game.id]);
 
   useEffect(() => {
     if (autoLoading) return;
@@ -825,7 +850,7 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
             <p className="text-[11px] mt-1 text-muted-foreground">{venueName}{when ? ` · ${when}` : ""}</p>
           </div>
           <div className="text-right shrink-0">
-            <p className="text-3xl font-black leading-none" style={{ color: YELLOW }}>{pickPct}%</p>
+            <p className="text-3xl font-black leading-none" style={{ color: YELLOW }}>{learned && orderedDecode ? orderedDecode.result.confidence.toUpperCase() : `${pickPct}%`}</p>
             <p className="text-[9px] mt-1 tracking-widest text-muted-foreground">{codeMode === "backup" ? "LEGACY SCORE · NOT ODDS" : isFinal ? "LEARNED CODE" : confidenceBand(Math.round(pickPct)).toUpperCase()}</p>
           </div>
         </div>
