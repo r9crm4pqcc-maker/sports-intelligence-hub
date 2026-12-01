@@ -52,7 +52,7 @@ describe("Automatic corrected winners", () => {
   });
   it("refreshes retrospective review inputs as verified people finish loading", () => {
     const rows = recordFinalWinners([], [observation], "2026-12-01");
-    const complete = {...input,home:{...input.home,people:[{name:"Joe Burrow",role:"quarterback",dob:"1996-12-10"}]}};
+    const complete: WinnerCorrection["input"] = {...input,home:{...input.home,people:[{name:"Joe Burrow",role:"quarterback",dob:"1996-12-10"}]}};
     const updated = recordFinalWinners(rows,[{...observation,input:complete}],"2026-12-01");
     expect(updated[0]?.input.home.people[0]?.name).toBe("Joe Burrow");
     expect(updated).toHaveLength(1);
@@ -60,7 +60,7 @@ describe("Automatic corrected winners", () => {
   it("never refreshes a frozen forecast's inputs from later people data", () => {
     const forecast = {pick:"home" as const,capturedAt:"2026-11-29T12:00:00Z"};
     const rows = recordFinalWinners([], [{...observation,forecast}], "2026-12-01");
-    const changed = {...input,home:{...input.home,people:[{name:"Late person",role:"player",dob:"2000-01-01"}]}};
+    const changed: WinnerCorrection["input"] = {...input,home:{...input.home,people:[{name:"Late person",role:"player",dob:"2000-01-01"}]}};
     const updated = recordFinalWinners(rows,[{...observation,input:changed}],"2026-12-02");
     expect(updated[0]?.input.home.people).toEqual([]);
   });
