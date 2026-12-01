@@ -71,6 +71,16 @@ export function tuneLeagueWeights(params: {
       continue;
     }
 
+    // Strict hierarchy can require several conflicting higher-tier features to reach zero together.
+    // Try a joint candidate rather than treating each remaining priority cap as a dead end.
+    const joint = { ...best };
+    for (const [feature, signal] of ranked) if (signal < 0) joint[feature] = 0;
+    if (evalGame(target, joint).hit) {
+      best = joint; hits = evalAll(joint);
+      if (primaryTarget && target.id === primaryTarget.id) targetFlipped = true;
+      continue;
+    }
+
     // Pass 2: multi-feature coordinate ascent until target flips
     for (let step = 0; step < 12; step++) {
       const cur = evalGame(target, best);
@@ -115,7 +125,7 @@ export function tuneLeagueWeights(params: {
     for (const factor of signal >= 0 ? [1.2, 1.6, 2.5] : [0.8, 0.5, 0]) {
       const cand = { ...best, [feature]: +Math.min(20, Math.max(0, old * factor)).toFixed(3) };
       const next = evalAll(cand);
-      if (acceptImprovedFit(hits, next)) { best = cand; hits = next; }
+      if (acceptImprovedFit(hits, next) && (!primaryTarget || !evalGame(primaryTarget,best).hit || evalGame(primaryTarget,cand).hit)) { best = cand; hits = next; }
     }
   }
 

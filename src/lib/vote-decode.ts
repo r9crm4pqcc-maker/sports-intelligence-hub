@@ -803,7 +803,7 @@ export function runVotes(inp: VoteInput): VoteResult {
     if (date) {
       const [y,m,d] = date, cycles = sportsCycles(m,d,inp.year,inp.month,inp.day);
       Object.assign(e, { date: `${String(m).padStart(2,"0")}/${String(d).padStart(2,"0")}/${y}`, lp: (founding ? foundingPath : lifePath)(y,m,d), secondary: dayEnergy(d), dayEnergy: dayEnergy(d),
-        yearSign: chineseSign(y,m,d), monthSign: chineseMonthSign(m,d), lucky: luckyNumber(y,m), py: cycles.py, pm: cycles.pm });
+        yearSign: chineseSign(y,m,d), monthSign: chineseMonthSign(m,d), lucky: luckyNumber(y,m), py: { compound: cycles.py.compound, reduced: cycles.py.root }, pm: cycles.pm });
     } else missing.push(`${name} ${founding ? "founding" : "birth"} date`);
     entities.push(e); return e;
   };
@@ -815,13 +815,38 @@ export function runVotes(inp: VoteInput): VoteResult {
     reads[side].enemyYear = !!team.yearSign && signRelation(team.yearSign, yearSign) === "enemy";
     for (const p of t.people) profile(side, p.role, p.name, parseDob(p.dob) ?? undefined);
   }
+  const pair = (side: Side, a: Num | undefined, b: Num | undefined, label: string, id: string, priority: number, weight: number) => {
+    if (!a || !b) return;
+    const key = (n: Num) => n.compound === 28 ? 28 : n.reduced;
+    const rel = learnedNumberRelation(key(a), key(b));
+    notes.push(`${label}: ${fmt(a)} vs ${fmt(b)} — ${rel}`);
+    if (["friend","soulmate","same"].includes(rel)) add(side, weight, "Number pairs", id, `${label}: ${fmt(a)} vs ${fmt(b)} — ${rel}`, priority);
+    if (["enemy","worst"].includes(rel)) add(other(side), weight, "Number pairs", id, `${label}: ${fmt(a)} vs ${fmt(b)} — ${rel}`, priority);
+  };
   // Like dimensions only: birthday/founding day vs calendar day, year vs year, month vs month.
   for (const e of entities) {
     if (e.side === "venue") continue;
     const side = e.side, roleWeight = /coach|manager|owner|staff/i.test(e.role) ? 0.5 : 1;
-    if (e.secondary?.reduced === dom.reduced) add(side, roleWeight, "Game-day energy", "secondary-day", `${e.name} secondary ${fmt(e.secondary)} matches calendar-day secondary ${fmt(dom)}`, 1);
-    if (e.py?.reduced === uy.reduced) add(side, roleWeight, "Game-day energy", "personal-year", `${e.name} Personal Year ${fmt(e.py)} matches Universal Year ${fmt(uy)} — year against year`, 2);
-    if (e.pm?.reduced === um.reduced) add(side, roleWeight, "Game-day energy", "personal-month", `${e.name} Personal Month ${fmt(e.pm)} matches Universal Month ${fmt(um)} — month against month`, 3);
+    pair(side, e.secondary, dom, `${e.name} secondary day against calendar day`, "secondary-day", 1, roleWeight);
+    pair(side, e.py, uy, `${e.name} Personal Year against Universal Year`, "personal-year", 2, roleWeight);
+    pair(side, e.pm, um, `${e.name} Personal Month against Universal Month`, "personal-month", 3, roleWeight);
+    // Birth/founding Life Paths only compare with other birth/founding Life Paths.
+    if (e.role !== "Team" && e.role !== "Fighter") pair(side, e.lp, reads[side].lp, `${e.name} Life Path against own team Life Path`, "lifepath-team", 3, roleWeight);
+    pair(side, e.lp, reads[other(side)].lp, `${e.name} Life Path against opponent Life Path`, "lifepath-opponent", 3, roleWeight);
+    const birth = e.role === "Team" || e.role === "Fighter" ? inp[side].founded : parseDob(inp[side].people.find(p=>p.name===e.name)?.dob);
+    if (birth) {
+      const tone = chartTone(birth, [inp.year,inp.month,inp.day]);
+      const special = tone === "Fatal" ? { id:"fatal-date", weight:2, side:other(side), label:"Fatal Attraction" } :
+        tone === "Challenging" ? { id:"challenging-date", weight:1, side:other(side), label:tone } :
+        tone === "Soulmate" ? { id:"soulmate-date", weight:1.5, side, label:tone } :
+        tone === "Beneficial" ? { id:"beneficial-date", weight:1, side, label:tone } : null;
+      if (special) add(special.side, special.weight*roleWeight, "Number pairs", special.id, `${e.name}: ${special.label} game date`, 3);
+    }
+    for (const [label,text] of [["name-number",e.name],["first-letter",e.name.match(/[a-z]/i)?.[0]],["first-vowel",e.name.match(/[aeiou]/i)?.[0]]] as const) {
+      if (!text) continue;
+      const n=pythagoreanValue(text);
+      if(n.reduced===dom.reduced) add(side,0.1*roleWeight,"Stars & venue",label,`${e.name} ${label} ${fmt(n)} supports secondary ${fmt(dom)}`,8);
+    }
     const sg = e.yearSign;
     if (sg) {
       const opponent = reads[other(side)].sign;
@@ -846,7 +871,7 @@ export function runVotes(inp: VoteInput): VoteResult {
       add(side, 0.1, "Stars & venue", "jersey", `${e.name} jersey #${p.jersey} supports secondary ${fmt(dom)}`, 8);
   }
   const hlp = reads.home.lp, alp = reads.away.lp;
-  if (hlp && alp) notes.push(`Life Path against Life Path: ${fmt(hlp)} vs ${fmt(alp)}${hlp.reduced === alp.reduced ? " — same energy" : ""}. Deeper pairing is reserved for higher-tier members.`);
+  if (hlp && alp) notes.push(`Life Path against Life Path: ${fmt(hlp)} vs ${fmt(alp)}${hlp.reduced === alp.reduced ? " — same energy" : ""}.`);
   const city = profile("venue", "City", inp.city ?? "Host city", inp.cityFounded, true);
   for (const side of ["home", "away"] as const) {
     const lp = reads[side].lp;
@@ -855,7 +880,7 @@ export function runVotes(inp: VoteInput): VoteResult {
       if (!text) continue;
       const n = pythagoreanValue(text);
       notes.push(`${inp[side].name} ${label}: ${fmt(n)}`);
-      if (n.reduced === dom.reduced) add(side, 0.1, "Stars & venue", label, `${inp[side].name} ${label} ${fmt(n)} supports secondary ${fmt(dom)}`, 8);
+      // Entity seasoning was already scored once above; this is display context only.
     }
   }
   const colors = colorStack({ homeColors: inp.home.colors, awayColors: inp.away.colors,
@@ -868,7 +893,7 @@ export function runVotes(inp: VoteInput): VoteResult {
   const pick: Side = tiebreak ? (inp.home.name.localeCompare(inp.away.name) <= 0 ? "home" : "away") : home > away ? "home" : "away";
   const steps = STEP_ORDER.map(step => {
     const vs = votes.filter(v => v.layer === step), gap = vs.reduce((n,v) => n + (v.side === "home" ? v.weight : -v.weight), 0);
-    return { step, label: STEP_LABELS[step], edge: Math.abs(gap) < 1e-9 ? null : gap > 0 ? "home" as const : "away" as const, reason: vs.map(v => v.reason).join(" · ") || (step === "Number pairs" ? "Life Path vs Life Path; deeper pairing reserved for higher-tier members" : "No directional signal in this layer") };
+    return { step, label: STEP_LABELS[step], edge: Math.abs(gap) < 1e-9 ? null : gap > 0 ? "home" as const : "away" as const, reason: vs.map(v => v.reason).join(" · ") || (step === "Number pairs" ? "No directional Life Path or special-date signal" : "No directional signal in this layer") };
   });
   const noPlay = tiebreak, margin = Math.abs(home-away), positive = home+away;
   const confidence = computeConfidence({ winner: Math.max(home,away), loser: Math.min(home,away), noPlay, alerts: 0, missing: missing.length, tiebreakOnly: tiebreak });

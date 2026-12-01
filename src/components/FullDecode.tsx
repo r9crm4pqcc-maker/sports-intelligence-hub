@@ -38,6 +38,9 @@ export function decodeEntityLines(e: DecodeEntity, r: CycleRead | null): string[
     out.push(`Team Colors: ${e.colors?.map(color=>`${color} (${learnedColorLabel(color)})`).join(", ") || "not available"}`,
       `Combined Logo Color Code: ${teamLogoColorCodeLabel(e.colors ?? [])}`);
   }
+  for (const [label,key] of [["Fatal Attraction Dates","fatal"],["Challenging Dates","challenging"],["Soulmate Dates","soulmate"],["Beneficial Dates","beneficial"]] as const)
+    out.push(`${label}: ${value(r=>r.matrix[key].join(", ") || "none")}`);
+  r?.matrix.today.forEach(t=>out.push(`⚡ Game Date: ${t}`));
   return out;
 }
 

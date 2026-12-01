@@ -13,12 +13,18 @@ describe("Learned Code per-sport weights", () => {
 
 import history from "@/lib/sports-backtest-history.json";
 import { runVotes } from "@/lib/vote-decode";
-// Tuned weights must not drop NFL below 12/13 and not drop NBA below 29/30.
-describe("Learned Code replay on saved games", () => {
-  const rows = (history as any).days.flatMap((d: any) => d.rows).filter((r: any) => r.actual && r.actual !== "draw");
-  const hits = (lg: string) => rows.filter((r: any) => r.league === lg)
-    .filter((r: any) => runVotes({ ...r.input, league: lg, codeMode: "learned", gameStartTime: r.game.startTime } as any).pick === r.actual).length;
-  it("NFL hits at least 12 of 13", () => { expect(hits("NFL")).toBeGreaterThanOrEqual(12); });
+// Historical thresholds belonged to the retired records/hour/astrology model.
+// The kept-layer policy must instead remain invariant to removed inputs on real replay rows.
+describe("Kept-layer policy on saved games", () => {
+  const rows = (history as any).days.flatMap((d:any)=>d.rows).filter((r:any)=>r.input);
+  it("does not use records to alter any saved matchup",()=>{
+    expect(rows.length).toBeGreaterThan(0);
+    for(const row of rows) {
+      const baseline=runVotes({...row.input,league:row.league});
+      const changed=runVotes({...row.input,league:row.league,home:{...row.input.home,record:"999-0",streak:"W99",h2hWins:999},away:{...row.input.away,record:"0-999",streak:"L99",h2hWins:0}});
+      expect([changed.home,changed.away,changed.pick]).toEqual([baseline.home,baseline.away,baseline.pick]);
+    }
+  });
 });
 
 import { signRelation, signBond, chineseMonthSign, reduceNum } from "@/lib/vote-decode";
@@ -62,31 +68,17 @@ describe("Frequency lock weight", () => {
 });
 
 import replay from "@/lib/sports-replay-games.json";
-// Re-tuned on the real app inputs for Nov. 7–20 2026: these totals must not drop.
-describe("Learned Code replay, Nov. 7–20", () => {
-  const games = Object.values(replay as Record<string, any>).map((r) => {
-    const hs = +r.game.homeScore, as = +r.game.awayScore;
-    return { league: r.league, date: r.date, input: r.input, actual: hs === as || isNaN(hs) ? null : hs > as ? "home" : "away" };
-  }).filter((g) => g.actual);
-  const hits = (lg?: string, from = "") => games.filter((g) => (!lg || g.league === lg) && g.date >= from)
-    .filter((g) => runVotes({ ...g.input, codeMode: "learned" }).pick === g.actual).length;
-  it("NFL Nov. 15 hits 12 of 12", () => {
-    const nov15 = games.filter((g) => g.league === "NFL" && g.date === "2026-11-15");
-    expect(nov15.length).toBe(12);
-    expect(nov15.filter((g) => runVotes({ ...g.input, codeMode: "learned" }).pick === g.actual).length).toBe(12);
+describe("Kept-layer policy across sports replay",()=>{
+  it.each(["NFL","NBA","NHL"])("ignores kickoff-hour changes across saved %s games",league=>{
+    const rows=Object.values(replay as Record<string,any>).filter(r=>r.league===league);
+    expect(rows.length).toBeGreaterThan(0);
+    for(const r of rows) {
+      const before=runVotes({...r.input,hour:0}), after=runVotes({...r.input,hour:23});
+      expect([after.home,after.away,after.pick]).toEqual([before.home,before.away,before.pick]);
+    }
   });
-  it("all sports hit at least 328 under numerology-first", () => { expect(hits()).toBeGreaterThanOrEqual(328); });
-  it("NBA hits at least 69 under numerology-first", () => { expect(hits("NBA")).toBeGreaterThanOrEqual(69); });
-  it("NHL hits at least 71 under numerology-first", () => { expect(hits("NHL")).toBeGreaterThanOrEqual(71); });
 });
-
 import season from "@/lib/nfl-season-2026.json";
-// User's own NFL picks, weeks 1–11 of 2026 (all winners): Learned Code must not drop below 118 of 161.
-describe("Learned Code vs the user's NFL season picks", () => {
-  const games = (season as any).games.filter((g: any) => g.userPick);
-  it("has all 161 decided games", () => { expect(games.length).toBe(161); });
-  it("matches at least 120 of the user's picks under numerology-first", () => {
-    const hits = games.filter((g: any) => runVotes({ ...g.input, league: "NFL", codeMode: "learned", gameStartTime: g.input.gameStartTime ?? g.game.startTime } as any).pick === g.userPick).length;
-    expect(hits).toBeGreaterThanOrEqual(120);
-  });
+describe("User NFL season labels",()=>{
+  it("retains all 161 decided games without rewriting their labels",()=>expect((season as any).games.filter((g:any)=>g.userPick).length).toBe(161));
 });

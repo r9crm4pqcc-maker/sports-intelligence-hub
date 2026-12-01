@@ -1,4 +1,4 @@
-/** Public sports policy; membership readings remain disabled until access is defined. */
+/** Sports reading policy: all retained readings are free and unlocked. */
 export const SPORTS_DAY_MOOD: Record<number, string> = {
   1: "Fast starts; the aggressor", 2: "Cooperation and patience", 3: "Loud, social, scrambling",
   4: "Work and order; grind and flags", 5: "Volatile; swings and turnovers",
@@ -6,7 +6,7 @@ export const SPORTS_DAY_MOOD: Record<number, string> = {
   8: "Money and karma; what is owed comes back", 9: "Chameleon; mirrors the other side",
   11: "Emotional, high-strung", 22: "Builder; a plan holds", 33: "Influence; one person swings the room",
 };
-export const SPORTS_HIGHER_TIER_ENABLED = false;
+export const SPORTS_SPECIAL_DATES_ENABLED = true;
 export const OFFICIATING_UNCERTAINTY = "Officiating is an unscored wild card. No player intent or game-fixing is inferred. Energy describes tempo and mood, not a final score or guaranteed outcome.";
 
 export interface OrderedSignal { side: "home" | "away"; weight: number; priority?: number; appliedWeight?: number; weightMultiplier?: number }

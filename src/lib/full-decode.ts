@@ -122,7 +122,7 @@ export function readEntity(b: Tri, game: Tri, kickoffHour: number | null, foundi
     moon: { phase: "", illum: 0, label: "" }, yearP: `${STEMS[yearStem(y)]} ${chineseSign(y,m,d)}`, monthP: monthPillar(y,m,d),
     py: { compound: cycles.py.compound, reduced: cycles.py.root }, pyFullCode: cycles.py.fullCode, pyCycleYear: cycles.py.cycleYear,
     compatibility: null, hourKnown: false, pm: cycles.pm, pd: num(0), pw: num(0), ph: [0,0,0], lucky, luckyRoot: reduceNum(lucky),
-    matrix: { fatal: [], challenging: [], soulmate: [], beneficial: [], lovers: [], today: [] } };
+    matrix: { ...dateMatrix(b,game), lovers: [], today: dateMatrix(b,game).today.filter(t=>!/Lovers/.test(t)) } };
 
 }
 

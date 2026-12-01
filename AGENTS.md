@@ -38,7 +38,7 @@ use the editor.
 - Learned Code weights: sports-weight-profile.json `leagues` holds a per-sport best-replay fit, with `global` as fallback. Why: each sport scores best with its own weights.
 - runVotes is the sole active sports scorer; Full Decode is display-only and legacy Story blending is disabled. Why: retired factors must not re-enter picks through summaries, props or replay.
 - Uploaded knowledge documents are applied as app logic, not stored as article pages. Why: the user wants the knowledge active, not a reading library.
-- Planet transits come from astronomy-engine in src/lib/transits.ts (sidereal = tropical − Lahiri ayanamsa) and are display-only in Game Energies and the Western/Vedic "sky right now" cards. Why: adds the requested transits without moving scored picks.
+- Planet transits come from astronomy-engine in src/lib/transits.ts (sidereal = tropical − Lahiri ayanamsa) and are display-only in the Western/Vedic "sky right now" cards; sports decode excludes them. Why: adds the requested transits without moving scored picks.
 - src/lib/nfl-season-2026.json holds exact app-captured NFL inputs with the user's own picks as labels; NFL weights are fitted against it. Why: the user's picks are the ground truth for NFL reading.
 
 ## Category and research architecture

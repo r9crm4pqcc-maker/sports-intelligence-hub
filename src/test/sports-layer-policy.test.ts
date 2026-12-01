@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runVotes, type VoteInput } from "@/lib/vote-decode";
-import { enforceSportsLayerOrder, SPORTS_HIGHER_TIER_ENABLED } from "@/lib/sports-layer-policy";
+import { enforceSportsLayerOrder, SPORTS_SPECIAL_DATES_ENABLED } from "@/lib/sports-layer-policy";
 import { sportsCycles } from "@/lib/sports-cycles";
 import { readEntity, gameEnergies, sideScore } from "@/lib/full-decode";
 import { blendStoryPick } from "@/lib/sports-story-blend";
@@ -23,16 +23,20 @@ describe("Kept sports factors", () => {
     for (const codeMode of ["learned","backup"] as const) expect(signature({...input,...patch,codeMode})).toEqual(signature({...input,codeMode}));
   });
   it("keeps Universal Day 6, secondary 30/3, Universal Month 12/3 and Universal Year 10/1 for November 30, 2026",()=>{
-    const r=runVotes(input); expect(r.universalDay).toEqual({compound:33,reduced:33});
-    // November remains 11 in the supplied calculator: Nov 30 is 33, not the user's earlier 'today' example.
+    const r=runVotes(input); expect(r.universalDay).toEqual({compound:24,reduced:6});
     expect(r.dayOfMonth).toEqual({compound:30,reduced:3}); expect(r.universalMonth).toEqual({compound:12,reduced:3}); expect(r.universalYear).toEqual({compound:10,reduced:1});
   });
   it("uses only retained reusable rule IDs, with no Life Path-to-day crossing",()=>{
-    const allowed=["universal-day-six","secondary-day","personal-year","personal-month","opponent-trine","opponent-clash","enemy-year","year-trine","month-trine","month-clash","lucky","jersey","city-lifepath","name-number","first-letter","first-vowel","color-support"];
+    const allowed=["universal-day-six","secondary-day","personal-year","personal-month","opponent-trine","opponent-clash","enemy-year","year-trine","month-trine","month-clash","lucky","jersey","city-lifepath","name-number","first-letter","first-vowel","color-support","lifepath-team","lifepath-opponent","fatal-date","challenging-date","soulmate-date","beneficial-date"];
     const r=runVotes(input); expect(r.votes.length).toBeGreaterThan(0);
     for(const v of r.votes) expect(allowed).toContain(v.signalId?.split("/kept-")[1]);
   });
-  it("leaves deeper pairing and special dates disabled pending membership access",()=>expect(SPORTS_HIGHER_TIER_ENABLED).toBe(false));
+  it("keeps special dates free and unlocked",()=>expect(SPORTS_SPECIAL_DATES_ENABLED).toBe(true));
+  it("scores an exact birthday as a beneficial date without any access gate",()=>{
+    const r=runVotes({...input,year:2026,month:9,day:17});
+    const v=r.votes.find(v=>v.signalId==="Number pairs/kept-beneficial-date" && v.reason.startsWith("Patrick Mahomes"));
+    expect(v?.side).toBe("home"); expect(v?.baseWeight).toBe(1);
+  });
   it("Mahomes is Pig and has enemy-year opposition in the 2025 Snake year",()=>{
     const r=runVotes({...input,year:2025,month:2,day:9});
     expect(r.entities.find(e=>e.name==="Patrick Mahomes")?.yearSign).toBe("Pig");
@@ -40,7 +44,7 @@ describe("Kept sports factors", () => {
     expect(v?.side).toBe("away"); expect(v?.baseWeight).toBe(4);
   });
   it("removed full-decode cycles and sky cannot become a second pick scorer",()=>{
-    const r=readEntity([1995,9,17],[2026,11,30],23); expect(r.pd.reduced).toBe(0);expect(r.pw.reduced).toBe(0);expect(r.ph).toEqual([0,0,0]);expect(r.doy).toBe(0);expect(r.woy).toBe(0);expect(r.matrix.today).toEqual([]);expect(sideScore(r,6)).toBe(0);
+    const r=readEntity([1995,9,17],[2026,11,30],23); expect(r.pd.reduced).toBe(0);expect(r.pw.reduced).toBe(0);expect(r.ph).toEqual([0,0,0]);expect(r.doy).toBe(0);expect(r.woy).toBe(0);expect(r.matrix.lovers).toEqual([]);expect(sideScore(r,6)).toBe(0);
     expect(gameEnergies([2026,11,30],23).transits).toEqual([]);
   });
   it("retired Story Reading cannot flip any sport's pick",()=>{

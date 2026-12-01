@@ -1,8 +1,8 @@
 # Roadmap
 
-- [ ] Apply kept sports factors, strict hierarchy and cycle boundaries to picks, props and tuning
-- [ ] Remove obsolete factors from sports decode displays; verify rules and live board
-- [ ] Higher-tier access awaits membership eligibility choice
+- [x] Apply kept sports factors, strict hierarchy and cycle boundaries to picks, props and tuning
+- [x] Remove obsolete factors from sports decode displays; verify rules and live board (104 tests, real NFL full decode on desktop/phone)
+- [x] Keep deeper number pairing and special dates free and unlocked (membership wording withdrawn)
 
 - [ ] Add Player Props inside Pick a Sport with full-roster ranking using the existing decode
 - [ ] Apply uploaded personal jersey order in Soccer, Ox car preferences in People & Lookup, and attributed age cautions without changing injury forecasts

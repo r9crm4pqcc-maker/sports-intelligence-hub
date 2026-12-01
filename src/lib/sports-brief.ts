@@ -38,11 +38,11 @@ export interface MatchBrief { doing: DoingRow[]; sections: BriefSection[]; upgra
 export function buildMatchBrief(v: VoteResult, entities: BriefEntity[], names: { home: string; away: string; month: number }): MatchBrief {
   const lines = (layer: string): BriefLine[] => v.votes.filter(x=>x.layer===layer).map(x=>({ tone: "info", text: `${names[x.side]}: ${x.reason}` }));
   const chart: BriefLine[] = entities.filter(e=>e.lp).map(e=>({ tone: "info", text: `${e.name} Life Path ${e.lp ? fmt(e.lp) : "unknown"}` }));
-  chart.push({ tone: "info", text: "Life Path compares with Life Path; day compares with day. Deeper pairing and special dates are reserved for higher-tier members." });
+  chart.push({ tone: "info", text: "Life Path compares with Life Path; day compares with day." });
   return {
     doing: v.steps.map(s=>({ label:s.label, edge:s.edge ? names[s.edge] : "Even", reason:s.reason })),
     sections: [
-      { n:1, title:"Number compatibility chart", lines:chart },
+      { n:1, title:"Number compatibility chart", lines:[...chart,...lines("Number pairs")] },
       { n:2, title:"Stacking breakdown", lines:lines("Game-day energy") },
       { n:3, title:"Chinese animal friend / enemy", lines:[...v.notes.filter(n=>n.includes(" against ")).map(text=>({tone:"info" as const,text})), ...lines("Chinese zodiac")] },
       { n:4, title:"Jersey number resonance", lines:lines("Stars & venue") },
