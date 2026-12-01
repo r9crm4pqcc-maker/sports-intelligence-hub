@@ -5,7 +5,8 @@ import { findSportsCatalogRecord } from "@/lib/sports-catalog";
 import { learningActive } from "@/lib/sports-learning";
 import { recordVibrations } from "@/lib/sports-record-vibrations";
 import { learnedColorLabel, teamLogoColorCodeLabel } from "@/lib/sports-color-code";
-import { daysSinceAndUntilBirthday } from "@/lib/sports-gematria";
+import { pythagoreanValue } from "@/lib/numerology";
+import { SPORTS_DAY_MOOD, OFFICIATING_UNCERTAINTY } from "@/lib/sports-layer-policy";
 
 export interface DecodeEntity { kind: "team" | "player" | "city" | "stadium"; side: "home" | "away" | "venue"; name: string; unavailable?: boolean; role?: string; date?: Tri; dateSourceUrl?: string; lineupSourceUrl?: string; lineupSourceUpdated?: string; jersey?: string; record?: string; streak?: string; h2h?: string; homeRecord?: string; awayRecord?: string; colors?: string[] }
 
@@ -25,33 +26,18 @@ export function decodeEntityLines(e: DecodeEntity, r: CycleRead | null): string[
   const value=(read:(r:CycleRead)=>string | number)=>r ? read(r) : unknown;
   const out: string[] = [];
   out.push(`${e.kind === "player" ? "Born" : "Founding Date"}: ${value(r=>fmtDate(r.date))}`);
-  out.push(`Lifepath: ${value(r=>show(r.lp))}`, `Secondary Energy: ${value(r=>show(r.secondary))}`,
-    `Day Of The Year: ${value(r=>`${r.doy} (root ${r.doyRoot})`)}`, `Week Of The Year: ${value(r=>`${r.woy} (root ${r.woyRoot})`)}`);
-  if (e.kind === "team" || e.kind === "player") {
-    out.push(`Days since last birthday: ${value(r=>daysSinceAndUntilBirthday(r.gameDate, r.date).daysSince)}`,
-      `Days until next birthday: ${value(r=>daysSinceAndUntilBirthday(r.gameDate, r.date).daysUntil)}`);
+  out.push(`Life Path: ${value(r=>show(r.lp))}`, `Secondary Energy: ${value(r=>show(r.secondary))}`,
+    `Personal Year: ${value(r=>show(r.py))}`, `Personal Month: ${value(r=>show(r.pm))}`,
+    `Chinese Year: ${value(r=>r.yearP)}`, `Chinese Month: ${value(r=>r.monthP)}`,
+    `Lucky Number: ${value(r=>r.lucky)}`);
+  for (const [label, text] of [["Name Number", e.name], ["First Letter", e.name.match(/[a-z]/i)?.[0]], ["First Vowel", e.name.match(/[aeiou]/i)?.[0]]] as const) {
+    out.push(`${label}: ${text ? `${text} · ${show(pythagoreanValue(text))}` : "not available"}`);
   }
-  out.push(`Personal Year Cycle: ${value(r=>show(r.py))}`, `Personal Month Cycle: ${value(r=>show(r.pm))}`, `Personal Day Cycle: ${value(r=>show(r.pd))}`, `Personal Week Cycle: ${value(r=>show(r.pw))}`,
-    `Personal Hour Cycle: ${!r ? unknown : r.hourKnown ? `${r.ph[0]} at start → ${r.ph[1]} mid-game → ${r.ph[2]} closing (venue-local, closing weighted highest)` : "venue timezone not verified — hour signals not scored"}`,
-    `Chinese Zodiac Year: ${value(r=>r.yearP)}`, `Chinese Zodiac Month: ${value(r=>r.monthP)}`,
-    `Lucky Number: ${value(r=>`${r.lucky} (root ${r.luckyRoot})`)}`);
-  if (e.kind === "player") out.push(`Jersey Number: ${e.jersey ?? (/owner|coach|manager|staff/.test(e.role || "") ? "not applicable to this role" : "not available from verified lineup / roster")}${r && e.jersey && +e.jersey === r.lucky ? " — matches Lucky Number" : ""}`);
+  if (e.kind === "player") out.push(`Jersey Number: ${e.jersey ?? (/owner|coach|manager|staff/.test(e.role || "") ? "not applicable" : "not available from verified roster")}`);
   if (e.kind === "team") {
-    out.push(`Team Colors: ${e.colors?.length
-      ? e.colors.map(color => `${color} (${learnedColorLabel(color)})`).join(", ")
-      : "not available from verified logo/brand data"}`);
-    out.push(`Combined Logo Color Code: ${teamLogoColorCodeLabel(e.colors ?? [])}`);
-    out.push(`Current Record: ${e.record || "not available in this game's source"}`,
-      `Current Winning Or Losing Streak: ${e.streak || "not available in this game's source"}`,
-      `H2H Record That Season: ${e.h2h || "not available in this game's source"}`,
-      `Home Record: ${e.homeRecord || "not available in this game's source"}`,
-      `Away Record: ${e.awayRecord || "not available in this game's source"}`);
-    const vibrations=recordVibrations({record:e.record,streak:e.streak,h2h:e.h2h,home:e.homeRecord,away:e.awayRecord});
-    out.push(...vibrations.map(v=>`Record vibration — ${v.label}: ${v.value}${v.root!==v.value ? ` → ${v.root}` : ""}`));
+    out.push(`Team Colors: ${e.colors?.map(color=>`${color} (${learnedColorLabel(color)})`).join(", ") || "not available"}`,
+      `Combined Logo Color Code: ${teamLogoColorCodeLabel(e.colors ?? [])}`);
   }
-  for(const [label,key] of [["Fatal Attraction Dates","fatal"],["Challenging Dates","challenging"],["Soulmate Dates","soulmate"],["Beneficial Dates","beneficial"]] as const)
-    out.push(`${label}: ${value(r=>r.matrix[key].join(", ") || "none in this date matrix")}`);
-  r?.matrix.today.forEach(t => out.push(`⚡ Game Date: ${t}`));
   return out;
 }
 
@@ -66,13 +52,8 @@ export function computeFullDecode(raw: DecodeEntity[], game: Tri, kickoffHour: n
   });
   const ge = gameEnergies(game, kickoffHour, gameStartTime, venueTimeZone);
   const reads = entities.map(e => ({ e, r: e.date ? readEntity(e.date, game, kickoffHour, e.kind === "team", candidateMethod) : null }));
-  let home = 0, away = 0;
-  for (const { e, r } of reads) {
-    if (!r) continue;
-    const w = e.kind === "team" ? 1 : e.kind === "player" ? 0.5 : 0.25;
-    const s = sideScore(r, ge.lp.reduced, w, candidateMethod);
-    if (e.side === "away") away += s; else home += s;
-  }
+  // Full Decode is an explanation, never a second scorer that reintroduces retired factors.
+  const home = 0, away = 0;
   return { ge, reads, home, away };
 }
 
@@ -80,13 +61,10 @@ export function FullDecode({ title, data, homeName, awayName, verdict, editable 
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
   const { ge, reads } = data;
-  const gameLines = [`Lifepath: ${show(ge.lp)}`, `Secondary Energy: ${show(ge.secondary)}`, `Day Of The Year: ${ge.doy} (root ${ge.doyRoot})`,
-    `Week Of The Year: ${ge.woy} (root ${ge.woyRoot})`, `Lunar Cycle: ${ge.moon.label}`, `Chinese Zodiac Year: ${ge.yearP}`,
-    `Chinese Zodiac Month: ${ge.monthP}`,
-    `Universal Year: ${show(ge.universalYear)}`, `Universal Month: ${show(ge.universalMonth)}`,
-    ...ge.transits,
-    `${awayName} and ${homeName} record all time: ${headToHead?.allTime || "not available from the current game feed"}`,
-    `H2H Record That Season: ${headToHead?.season || "not available from the current game feed"}`];
+  const gameLines = [`Universal Day: ${show(ge.lp)}`, `Secondary Energy: ${show(ge.secondary)}`,
+    `Universal Month: ${show(ge.universalMonth)}`, `Universal Year: ${show(ge.universalYear)}`,
+    `Chinese Year: ${ge.yearP}`, `Chinese Month: ${ge.monthP}`,
+    SPORTS_DAY_MOOD[ge.lp.reduced] ?? "Mixed energy", OFFICIATING_UNCERTAINTY];
   const group = (k: DecodeEntity["kind"]) => reads.filter(x => x.e.kind === k);
   const sections: [string, typeof reads][] = [["PART 2 · THE TEAMS", group("team")], [`PART 3 · ${partThreeTitle || "KEY PLAYER, COACH & OWNER"}`, group("player")], ["PART 4 · THE CITY", group("city")], ["PART 5 · THE STADIUM", group("stadium")]];
   const selected=part==="all" ? sections : sections.filter((_,i)=>["team","player","city","stadium"][i]===part);
@@ -131,7 +109,7 @@ export function FullDecode({ title, data, homeName, awayName, verdict, editable 
         {part==="all" && <div className="rounded-md bg-primary/10 border border-primary/30 p-2">
           <p className="text-[10px] font-bold tracking-[0.16em] text-primary mb-1">SYSTEMIC VERDICT</p>
           <p className="text-foreground">{verdict}</p>
-          <p className="text-muted-foreground mt-1">{awayName} {Math.round((100 * data.away) / ((data.away + data.home) || 1))}% · {homeName} {Math.round((100 * data.home) / ((data.away + data.home) || 1))}%</p>
+
         </div>}
       </div>
     </div>

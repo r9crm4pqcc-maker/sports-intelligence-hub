@@ -9,7 +9,7 @@ import { learningActive } from "./sports-learning";
 import { cueMatchPercent } from "./path28";
 import { localHourDate } from "./sports-clock";
 import { candidateSportsLifePath } from "./sports-method-candidate";
-import { transitLines } from "./transits";
+
 
 export type Tri = [number, number, number];
 const STEMS = ["Wood", "Wood", "Fire", "Fire", "Earth", "Earth", "Metal", "Metal", "Water", "Water"];
@@ -115,53 +115,30 @@ export interface CycleRead {
 /** Every cycle for one dated entity (team, player, city, stadium) on the game day. */
 export function readEntity(b: Tri, game: Tri, kickoffHour: number | null, founding = false, candidateMethod = false): CycleRead {
   const [y, m, d] = b; const [gy, gm, gd] = game;
-  const rawLp = candidateMethod
-    ? candidateSportsLifePath(y, m, d, chineseYear(y, m, d) === "Snake")
-    : (founding ? foundingPath : lifePath)(y, m, d);
-  const lp = rawLp.compound === 33 && chineseSign(y) !== "Snake"
-    ? { ...rawLp, reduced: 6 }
-    : rawLp;
-  const py = calcPersonalYear(m, d, gm, gd, gy);
-  const cycles = sportsCycles(m, d, gy, gm, gd);
-  const pm = learningActive() ? cycles.pm : num(py.reduced + gm);
-  const pd = learningActive() ? cycles.pd : num(pm.reduced + digits(gd));
-  const pw = num(py.reduced + isoWeek(gy, gm, gd));
-  const hr = (offset: number) => {
-    const clock=localHourDate(game,(kickoffHour ?? 0)+offset);
-    const clockPd=learningActive() ? sportsCycles(m,d,...clock.date).pd : pd;
-    return reduceNum(clockPd.reduced+digits(clock.hour));
-  };
-  const doy = dayOfYear(y, m, d); const woy = isoWeek(y, m, d); const lucky = luckyNumber(y, m);
-  return { date: b, gameDate: game, lp, secondary: num(d), doy, doyRoot: reduceNum(doy), woy, woyRoot: reduceNum(woy), moon: moon(y, m, d),
-     yearP: yearPillar(y), monthP: monthPillar(y, m, d),
-    py: { compound: py.compound, reduced: py.reduced }, pyFullCode: cycles.py.fullCode, pyCycleYear: py.cycleYear, compatibility: cueMatchPercent(b, gy, gm, gd)?.pct ?? null, hourKnown: kickoffHour !== null, pm, pd, pw, ph: [hr(0), hr(1), hr(3)],
-    lucky, luckyRoot: reduceNum(lucky), matrix: dateMatrix(b, game) };
+  const lp = (founding ? foundingPath : lifePath)(y,m,d);
+  const cycles = sportsCycles(m,d,gy,gm,gd), lucky = luckyNumber(y,m);
+  // Legacy fields remain neutral for old archive consumers, never calculated or scored.
+  return { date: b, gameDate: game, lp, secondary: num(d), doy: 0, doyRoot: 0, woy: 0, woyRoot: 0,
+    moon: { phase: "", illum: 0, label: "" }, yearP: `${STEMS[yearStem(y)]} ${chineseSign(y,m,d)}`, monthP: monthPillar(y,m,d),
+    py: { compound: cycles.py.compound, reduced: cycles.py.root }, pyFullCode: cycles.py.fullCode, pyCycleYear: cycles.py.cycleYear,
+    compatibility: null, hourKnown: false, pm: cycles.pm, pd: num(0), pw: num(0), ph: [0,0,0], lucky, luckyRoot: reduceNum(lucky),
+    matrix: { fatal: [], challenging: [], soulmate: [], beneficial: [], lovers: [], today: [] } };
+
 }
 
 export interface GameEnergies { lp: Num; secondary: Num; doy: number; doyRoot: number; woy: number; woyRoot: number; moon: ReturnType<typeof moon>; yearP: string; monthP: string; hourP: string[]; universalYear: Num; universalMonth: Num; transits: string[] }
 export function gameEnergies(game: Tri, kickoffHour: number | null, gameStartTime?: string, venueTimeZone?: string | null): GameEnergies {
   const [y, m, d] = game;
   const uy = reduceNum(digits(y));
-  const doy = dayOfYear(y, m, d); const woy = isoWeek(y, m, d);
-  const clock=(offset:number)=>{const local=localHourDate(game,(kickoffHour ?? 0)+offset);return hourPillar(...local.date,local.hour);};
-  return { lp: learningActive() ? lifePath(y,m,d) : num(m + d + uy), secondary: num(d), doy, doyRoot: reduceNum(doy), woy, woyRoot: reduceNum(woy), moon: moon(y, m, d, gameStartTime, venueTimeZone),
-     yearP: yearPillar(y), monthP: monthPillar(y, m, d),
-    hourP: kickoffHour === null ? ["Venue timezone not verified — not scored"] : [clock(0),clock(3)],
-    // Display-only game-day context requested in the CUE notes; not part of the side score.
-    universalYear: num(digits(y)), universalMonth: num(uy + m), transits: transitLines(gameStartTime) };
+  return { lp: lifePath(y,m,d), secondary: num(d), doy: 0, doyRoot: 0, woy: 0, woyRoot: 0,
+    moon: { phase: "", illum: 0, label: "" }, yearP: `${STEMS[yearStem(y)]} ${chineseSign(y,m,d)}`, monthP: monthPillar(y,m,d),
+    hourP: [], universalYear: num(digits(y)), universalMonth: num(uy+m), transits: [] };
+
 }
 
 export const recordRoot = (rec?: string) => {
   const m = rec?.match(/(\d+)-(\d+)/); if (!m) return null;
   return reduceNum(+m[1] + +m[2]);
 };
-/** Side score from the full decode. Closing hour outweighs start and mid (0.15 / 0.15 / 0.40). */
-export function sideScore(r: CycleRead, gameLp: number, w = 1, learned = false): number {
-  const rel = (n: number) => {
-    const x = learned ? learnedNumberRelation(n, gameLp) : numberRelation(n, gameLp);
-    if (x === "same" || x === "friend" || x === "soulmate") return 1;
-    if (x === "enemy" || x === "worst") return -1;
-    return learned ? 0 : compat(n, gameLp).rel === "friendly" ? 0.5 : compat(n, gameLp).rel === "enemy" ? -0.5 : 0;
-  };
-  return w * (rel(r.pd.reduced) + 0.5 * rel(r.pw.reduced) + (r.hourKnown ? 0.15 * rel(r.ph[0]) + 0.15 * rel(r.ph[1]) + 0.40 * rel(r.ph[2]) : 0) + dateScore(r.matrix));
-}
+/** Display-only: production runVotes is the sole sports scoring path. */
+export function sideScore(_r: CycleRead, _gameLp: number, _w = 1, _learned = false): number { return 0; }

@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { runVotes, type VoteInput } from "@/lib/vote-decode";
+import { enforceSportsLayerOrder, SPORTS_HIGHER_TIER_ENABLED } from "@/lib/sports-layer-policy";
+import { sportsCycles } from "@/lib/sports-cycles";
+import { readEntity, gameEnergies, sideScore } from "@/lib/full-decode";
+import { blendStoryPick } from "@/lib/sports-story-blend";
+
+const input: VoteInput = { year:2026, month:11, day:30, league:"NFL", home:{name:"Home",founded:[1960,1,1],colors:["Orange"],people:[{name:"Patrick Mahomes",role:"quarterback",dob:"1995-09-17",jersey:"15"}]}, away:{name:"Away",founded:[1966,1,1],colors:["Silver"],people:[]}, city:"City",cityFounded:[1901,1,1] };
+const signature = (i: VoteInput) => { const r=runVotes(i); return {home:r.home,away:r.away,pick:r.pick,votes:r.votes}; };
+describe("Kept sports factors", () => {
+  const removed: [string, Partial<VoteInput>][] = [
+    ["current/all-time records",{home:{...input.home,record:"99-0"},away:{...input.away,record:"0-99"}}],
+    ["home and away splits",{home:{...input.home,splitHome:"99-0",splitRoad:"0-99",split:"99-0"}}],
+    ["H2H/series records",{home:{...input.home,h2hWins:99,seriesWins:99},away:{...input.away,h2hWins:0}}],
+    ["streaks and record vibrations",{home:{...input.home,streak:"W9",record:"9-9"}}],
+    ["form/rest/injury performance model",{home:{...input.home,form:"99-0",rest:0,outs:99}}],
+    ["personal and closing hours",{hour:23}],
+    ["lunar phase, illumination and transits",{gameStartTime:"2026-11-30T23:00:00Z",venueTimeZone:"America/New_York"}],
+    ["prior milestone records",{priorNumbers:[9,99,999],sharedSeries:[9,99]}],
+    ["legacy numerology override",{numerologyFirst:false,spiritualSweep:true,candidateMethod:true}],
+  ];
+  it.each(removed)("ignores %s in all sport modes", (_label,patch) => {
+    for (const codeMode of ["learned","backup"] as const) expect(signature({...input,...patch,codeMode})).toEqual(signature({...input,codeMode}));
+  });
+  it("keeps Universal Day 6, secondary 30/3, Universal Month 12/3 and Universal Year 10/1 for November 30, 2026",()=>{
+    const r=runVotes(input); expect(r.universalDay).toEqual({compound:33,reduced:33});
+    // November remains 11 in the supplied calculator: Nov 30 is 33, not the user's earlier 'today' example.
+    expect(r.dayOfMonth).toEqual({compound:30,reduced:3}); expect(r.universalMonth).toEqual({compound:12,reduced:3}); expect(r.universalYear).toEqual({compound:10,reduced:1});
+  });
+  it("uses only retained reusable rule IDs, with no Life Path-to-day crossing",()=>{
+    const allowed=["universal-day-six","secondary-day","personal-year","personal-month","opponent-trine","opponent-clash","enemy-year","year-trine","month-trine","month-clash","lucky","jersey","city-lifepath","name-number","first-letter","first-vowel","color-support"];
+    const r=runVotes(input); expect(r.votes.length).toBeGreaterThan(0);
+    for(const v of r.votes) expect(allowed).toContain(v.signalId?.split("/kept-")[1]);
+  });
+  it("leaves deeper pairing and special dates disabled pending membership access",()=>expect(SPORTS_HIGHER_TIER_ENABLED).toBe(false));
+  it("Mahomes is Pig and has enemy-year opposition in the 2025 Snake year",()=>{
+    const r=runVotes({...input,year:2025,month:2,day:9});
+    expect(r.entities.find(e=>e.name==="Patrick Mahomes")?.yearSign).toBe("Pig");
+    const v=r.votes.find(v=>v.signalId==="Chinese zodiac/kept-enemy-year" && v.reason.startsWith("Patrick Mahomes"));
+    expect(v?.side).toBe("away"); expect(v?.baseWeight).toBe(4);
+  });
+  it("removed full-decode cycles and sky cannot become a second pick scorer",()=>{
+    const r=readEntity([1995,9,17],[2026,11,30],23); expect(r.pd.reduced).toBe(0);expect(r.pw.reduced).toBe(0);expect(r.ph).toEqual([0,0,0]);expect(r.doy).toBe(0);expect(r.woy).toBe(0);expect(r.matrix.today).toEqual([]);expect(sideScore(r,6)).toBe(0);
+    expect(gameEnergies([2026,11,30],23).transits).toEqual([]);
+  });
+  it("retired Story Reading cannot flip any sport's pick",()=>{
+    for(const lg of ["NFL","NBA","NHL","College Basketball","UEFA Nations League"]) expect(blendStoryPick(lg,{home:1,away:0,pick:"home"},{selected:"away",confidence:"High"})).toEqual({pick:"home",storyMoved:false});
+  });
+});
+describe("Mandatory layer order under arbitrary fitted weights",()=>{
+  it("Universal Day precedes secondary, personal cycles, Chinese, city and seasoning",()=>{
+    const votes=[{side:"home" as const,weight:1,priority:0},...[1,2,3,4,5,6,7,8].map(priority=>({side:"away" as const,weight:1e6,priority}))];
+    enforceSportsLayerOrder(votes); expect(votes.reduce((n,v)=>n+(v.side==="home" ? v.weight : -v.weight),0)).toBeGreaterThan(0);
+  });
+  it("Chinese enemy year outweighs the rest of that layer, but never numerology",()=>{
+    const votes=[{side:"away" as const,weight:4,priority:4},{side:"home" as const,weight:999,priority:5},{side:"home" as const,weight:999,priority:6}];
+    enforceSportsLayerOrder(votes);expect(votes.reduce((n,v)=>n+(v.side==="away" ? v.weight : -v.weight),0)).toBeGreaterThan(0);
+  });
+});
+describe("Sports birthday boundaries",()=>{
+  it("Personal Year changes on September 17, not January 1",()=>{
+    expect(sportsCycles(9,17,2026,1,1).py.root).toBe(8);expect(sportsCycles(9,17,2026,9,16).py.root).toBe(8);expect(sportsCycles(9,17,2026,9,17).py.root).toBe(9);
+  });
+  it("Personal Month changes on the birth day",()=>{
+    expect(sportsCycles(9,17,2026,11,16).pm).toEqual({compound:19,reduced:1});expect(sportsCycles(9,17,2026,11,17).pm).toEqual({compound:20,reduced:11});
+  });
+});

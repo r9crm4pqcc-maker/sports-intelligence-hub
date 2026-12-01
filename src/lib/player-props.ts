@@ -14,7 +14,7 @@ export type RosterAthlete = {
   opponentName: string; opponentAbbr: string; gameId: string; league: string; isHome: boolean;
 };
 export type ScoredPlayerProp = RosterAthlete & {
-  score: number; alignment: string; lifePathLabel: string; personalDayLabel: string;
+  score: number; alignment: string; lifePathLabel: string; personalYearLabel: string; personalMonthLabel: string;
   propCalls: string[]; signals: { label: string; delta: number }[];
   input: VoteInput; ageCaution: string | null;
 };
@@ -56,7 +56,7 @@ export function scorePlayerForGameDay(athlete: RosterAthlete, baseline: VoteInpu
     return Math.abs(delta) > 0.00001 ? [{ label: v.reason, delta }] : [];
   });
   const read = readEntity(dob, [input.year, input.month, input.day], input.hour ?? null, false, true);
-  return { ...athlete, score, alignment: score > 0 ? "Aligned" : score < 0 ? "Caution" : "Mixed", lifePathLabel: show(read.lp), personalDayLabel: show(read.pd), propCalls: propCalloutsForPlayer(athlete.league, athlete.position), signals, input, ageCaution: sourceAgeCaution(athlete.dob ?? "", `${input.year}-${String(input.month).padStart(2,"0")}-${String(input.day).padStart(2,"0")}`) };
+  return { ...athlete, score, alignment: score > 0 ? "Aligned" : score < 0 ? "Caution" : "Mixed", lifePathLabel: show(read.lp), personalYearLabel: show(read.py), personalMonthLabel: show(read.pm), propCalls: propCalloutsForPlayer(athlete.league, athlete.position), signals, input, ageCaution: null };
 }
 export function playerGematria(player: ScoredPlayerProp) {
   const decode = decodeLearnedGematria(player.input);

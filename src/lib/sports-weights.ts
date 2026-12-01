@@ -5,7 +5,7 @@ import { ruleId } from "./sports-rules";
 import type { Vote } from "./vote-decode";
 
 // Include rule-engine changes in this revision, not only numeric weight changes.
-export const SPORTS_ENGINE_VERSION = "sports-engine-2026-11-26-numerology-first-qb1-v8";
+export const SPORTS_ENGINE_VERSION = "sports-engine-2026-12-01-kept-layers-v9";
 export type SportsCodeProfile = "learned" | "backup";
 function profileFor(mode: SportsCodeProfile) {
   const selected = (mode === "backup" ? backupProfile : profile) as {
@@ -38,6 +38,8 @@ export function sportsWeightSnapshot(mode: SportsCodeProfile = "learned") {
 
 /** Feature names describe a reusable rule only: never a team, date, score or game ID. */
 export function weightFeature(vote: Pick<Vote, "reason" | "layer">): string {
+  const signal = (vote as Partial<Vote>).signalId;
+  if (signal?.includes("/kept-")) return signal;
   const reason = vote.reason.toLowerCase();
   // Lunar evidence now appears under Game-day energy, but keep its established
   // Learned multiplier unchanged during this presentation/hierarchy correction.

@@ -651,7 +651,7 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
     const w = window as unknown as { __lcReplay?: Record<string, unknown> };
     (w.__lcReplay ??= {})[`${league}|${game.id}`] = { league, id: game.id, input: predictionInput, game: { startTime: game.startTime, homeScore: game.homeScore, awayScore: game.awayScore, homeTeam: game.homeTeam, awayTeam: game.awayTeam } };
   }
-  const v = codeMode === "learned" ? recalculatedVotes : savedLearnedPrediction?.output ?? recalculatedVotes;
+  const v = recalculatedVotes;
   // Older frozen picks may predate the audit shape; keep the pick immutable,
   // but use the current calculated audit wherever a presentational audit is needed.
   const effectiveAudit = v.audit ?? recalculatedVotes.audit;
@@ -709,19 +709,19 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
   const story = useMemo(() => learned && codeMode === "learned" && storyPushOn(league) ? storyFor(full, v, game, league, year, month, day, true) : null,
     [full, v, game, league, year, month, day, learned, codeMode]);
   const blended = blendStoryPick(league, { home: totalHome, away: totalAway, pick: recalculatedPick }, story);
-  const finalPick: "home" | "away" = codeMode === "learned" ? blended.pick : savedLearnedPrediction?.pick ?? recalculatedPick;
+  const finalPick: "home" | "away" = recalculatedPick;
   const pickName = finalPick === "home" ? game.homeTeam : game.awayTeam;
   const brief = useMemo(() => {
     const signOf = (name: string) => v.entities.find((e) => e.name === name)?.yearSign;
     const mapped: BriefEntity[] = full.reads.map((x) => ({
       side: x.e.side, kind: x.e.kind, name: x.e.name, role: x.e.role, jersey: x.e.jersey, date: x.e.date,
-      yearSign: x.r ? chineseSign(x.r.date[0], x.r.date[1], x.r.date[2]) : signOf(x.e.name), lp: x.r?.lp, pd: x.r?.pd, py:x.r?.py,pm:x.r?.pm,pw:x.r?.pw,ph:x.r?.hourKnown ? x.r.ph : undefined,
-      lucky: x.r?.lucky, matrix: x.r?.matrix,recordStats:x.e.kind==="team" ? {record:x.e.record,streak:x.e.streak,h2h:x.e.h2h,home:x.e.homeRecord,away:x.e.awayRecord}:undefined,
+      yearSign: x.r ? chineseSign(x.r.date[0], x.r.date[1], x.r.date[2]) : signOf(x.e.name), lp: x.r?.lp, py:x.r?.py,pm:x.r?.pm,
+      lucky: x.r?.lucky,
     }));
     return buildMatchBrief(v, mapped, { home: game.homeTeam, away: game.awayTeam, month });
   }, [v, full, game.homeTeam, game.awayTeam, month]);
 
-  const gem = useMemo(() => decodeLearnedGematria(predictionInput), [predictionInput]);
+  const gem = null;
   const stackGap = Math.abs(totalHome - totalAway);
   const split = splitPct(totalHome, totalAway);
   const homePct = split.homePct;
@@ -884,7 +884,7 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
               <div className="grid h-11 w-11 shrink-0 place-items-center rounded-md bg-muted">
                 {logo ? <img src={logo} alt="" loading="lazy" className="h-9 w-9 object-contain" onError={event => { event.currentTarget.style.display = "none"; }} /> : <span className="text-xs font-bold text-primary">{abbr}</span>}
               </div>
-              <div className="min-w-0 flex-1"><h2 className="font-display text-base font-bold leading-snug">{name}</h2><p className="text-xs text-muted-foreground">{record || "Record unavailable"} · {side === "away" ? "Away" : "Home"}</p></div>
+              <div className="min-w-0 flex-1"><h2 className="font-display text-base font-bold leading-snug">{name}</h2><p className="text-xs text-muted-foreground">{side === "away" ? "Away" : "Home"}</p></div>
               {isFinal && <span className="font-display text-xl font-bold tabular-nums">{side === "away" ? game.awayScore : game.homeScore}</span>}
             </div>;
           })}
@@ -1023,24 +1023,6 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
               </Fold>
             )}
             {codeMode === "backup" && (
-              <Fold title="Conventional Game Analysis">
-                <p className="mb-2 text-[10px] text-muted-foreground">Record, form, splits, rest, injury count, and H2H are context only; missing values stay unavailable. International-team last-five records are shown as W-D-L before kickoff.</p>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[360px] text-left text-[10px]">
-                    <thead className="text-muted-foreground"><tr><th className="py-1 pr-2">Factor</th><th className="py-1 pr-2">{game.homeTeam}</th><th className="py-1">{game.awayTeam}</th></tr></thead>
-                    <tbody>{conventionalRows.map((row) => (
-                      <tr key={row.label} className="border-t border-border">
-                        <th className="py-1 pr-2 font-medium text-muted-foreground">{row.label}</th>
-                        <td className="py-1 pr-2 text-foreground">{row.home}</td>
-                        <td className="py-1 text-foreground">{row.away}</td>
-                      </tr>
-                    ))}</tbody>
-                  </table>
-                </div>
-                <p className="mt-2 text-[9px] text-muted-foreground">Season record: ESPN scoreboard · international last five: ESPN match history before kickoff · other unavailable fields are not inferred.</p>
-              </Fold>
-            )}
-            {codeMode === "backup" && (
               <Fold title="Current Market Analysis">
                 {marketRead ? (
                   <>
@@ -1098,7 +1080,7 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
             <Fold title="Game Energies">{fullPart("game")}</Fold>
             <Fold title="Teams">
               {fullPart("team")}
-              <BriefChunk brief={brief} titles={["Record vibration"]} />
+              
             </Fold>
             <Fold title={isFight ? "Fighters & Coaches" : "Key Players, Coaches & Owners"}>
               {fullPart("player")}
@@ -1133,9 +1115,9 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
             <Fold title="Location Decode">
               {fullPart("city")}
               {fullPart("stadium")}
-              <BriefChunk brief={brief} titles={["Venue and city for each side", "Colorology", "Hour cycle", "Stadium founding vs each team"]} />
+              <BriefChunk brief={brief} titles={["Venue and city for each side", "Colorology", "Stadium founding vs each team"]} />
             </Fold>
-            <Fold title="Gematria"><GematriaBlock data={gem} /></Fold>
+            <Fold title="Officiating"><BriefChunk brief={brief} titles={["Officiating"]} /></Fold>
           </div>
         )}
       </div>

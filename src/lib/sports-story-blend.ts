@@ -6,11 +6,8 @@ import type { StorySide } from "./sports-story-reading";
 
 // Fitted Nov. 23 2026 on saved games (history + Nov. 7–20 replay). Every other
 // sport is 0 for now: there the story reading lowered saved-game hits.
-export const STORY_PICK_WEIGHT: Record<string, number> = {
-  "College Basketball": 0.12,
-  "College Football": 0.01,
-  "UEFA Nations League": 0.6,
-};
+// Retired: this method uses hours, records and cross-layer pairing removed by the user.
+export const STORY_PICK_WEIGHT: Record<string, number> = {};
 
 export const storyPushOn = (league: string) => (STORY_PICK_WEIGHT[league] ?? 0) > 0;
 
