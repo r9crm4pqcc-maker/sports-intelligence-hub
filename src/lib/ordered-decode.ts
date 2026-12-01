@@ -175,6 +175,8 @@ export interface LoggedGame {
   actual?: Side;
   correct?: boolean;
   lesson?: string;
+  /** false = you excluded this game from learning. Default: included. */
+  included?: boolean;
 }
 
 export interface LearningStore {
@@ -294,4 +296,51 @@ export function saveOrderedStore(store: LearningStore): void {
   } catch {
     // Storage full or blocked: picks still show, they just aren't logged.
   }
+}
+
+// ─── Team learning (fallback only) ────────────────────────────────────────────
+// Rules never change. Team records are used for one thing: when no layer separates
+// the two teams, the side whose team has the better logged record in the included
+// games is picked. A team needs at least MIN_GAMES scored games to count.
+
+export const MIN_GAMES = 5;
+
+export function setIncluded(store: LearningStore, id: string, included: boolean): void {
+  const g = store.games.find(x => x.id === id);
+  if (g) g.included = included;
+}
+
+export function teamRecords(store: LearningStore): Record<string, { hits: number; done: number }> {
+  const out: Record<string, { hits: number; done: number }> = {};
+  for (const g of store.games) {
+    if (!g.actual || g.included === false) continue;
+    const pickedTeam = g.pick === "home" ? g.home : g.away;
+    const otherTeam = g.pick === "home" ? g.away : g.home;
+    const winner = g.actual === "home" ? g.home : g.away;
+    for (const t of [pickedTeam, otherTeam]) {
+      out[t] ??= { hits: 0, done: 0 };
+      out[t].done++;
+      if (t === winner) out[t].hits++;
+    }
+  }
+  return out;
+}
+
+/** Pick by team record only when no layer separated the teams. Returns null if records are too thin. */
+export function fallbackFromRecords(store: LearningStore, game: GameInput): Side | null {
+  const rec = teamRecords(store);
+  const h = rec[game.home.name], a = rec[game.away.name];
+  if (!h || !a || h.done < MIN_GAMES || a.done < MIN_GAMES) return null;
+  const hr = h.hits / h.done, ar = a.hits / a.done;
+  if (hr === ar) return null;
+  return hr > ar ? "home" : "away";
+}
+
+/** decodeGame, with the record-based fallback replacing the plain home default. */
+export function decodeWithLearning(game: GameInput, store: LearningStore, order: readonly LayerName[] = LAYER_ORDER): DecodeResult {
+  const r = decodeGame(game, order);
+  if (r.decider !== "no separation (home default)") return r;
+  const side = fallbackFromRecords(store, game);
+  if (!side) return r;
+  return { ...r, pick: side, decider: "no separation → team record", confidence: "Lean" };
 }
