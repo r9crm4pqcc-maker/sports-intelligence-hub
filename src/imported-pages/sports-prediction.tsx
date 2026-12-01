@@ -22,7 +22,8 @@ import { archivedOuts, buildSportsInput, withHistoricalNflStarters } from "@/lib
 import type { VoteInput } from "@/lib/vote-decode";
 import { captureForwardPick, downloadForwardArchive, evaluateForward, findSavedForwardPrediction, FORWARD_UPDATED_EVENT, readForwardArchive, settleForwardGames } from "@/lib/sports-forward";
 import { sportsWeightSnapshot } from "@/lib/sports-weights";
-import { decodeGame, loadOrderedStore, recordPick, recordResult, saveOrderedStore } from "@/lib/ordered-decode";
+import { decodeWithLearning, loadOrderedStore, recordPick, recordResult, saveOrderedStore } from "@/lib/ordered-decode";
+import { LearnToggle } from "@/components/LearnToggle";
 import { backupBetDecision, conventionalComparisons, decodeMarketUnderdog, readCurrentMarket } from "@/lib/backup-analysis";
 import { INTERNATIONAL_SOCCER_LEAGUES } from "@/lib/sports-international";
 import { SportsPageHeader } from "@/components/sports-page-header";
@@ -670,7 +671,7 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
       home: { name: game.homeTeam, founded: home, color: predictionInput.home.colors?.[0] },
       away: { name: game.awayTeam, founded: away, color: predictionInput.away.colors?.[0] },
     };
-    return { input, result: decodeGame(input) };
+    return { input, result: decodeWithLearning(input, loadOrderedStore()) };
   }, [predictionInput, game.id, game.homeTeam, game.awayTeam]);
   const finalPick: "home" | "away" = codeMode === "learned" ? (orderedDecode?.result.pick ?? blended.pick) : savedLearnedPrediction?.pick ?? recalculatedPick;
   const pickName = finalPick === "home" ? game.homeTeam : game.awayTeam;
@@ -863,6 +864,7 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
           <div className="text-right">
             <p className="text-[9px] uppercase tracking-[0.16em] text-muted-foreground">{codeMode === "backup" ? "Backup side" : isFinal ? "Learned Code pick" : "Pick"}</p>
             <p className="text-[13px] font-black" style={{ color: YELLOW }} data-testid="learned-pick" data-away={game.awayTeam} data-home={game.homeTeam} data-away-score={game.awayScore ?? ""} data-home-score={game.homeScore ?? ""} data-status={game.status}>{cardPickName}</p>
+            <LearnToggle gameId={String(game.id)} />
             {codeMode === "learned" && isFinal && savedLearnedPrediction && (
               <p className="text-[9px] mt-1 text-muted-foreground">
                 Re-decoded with the frozen pregame inputs; original pick retained for comparison: {savedLearnedPrediction.pick === "home" ? game.homeTeam : game.awayTeam}
