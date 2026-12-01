@@ -10,23 +10,25 @@ export const SPORTS_SPECIAL_DATES_ENABLED = true;
 export const OFFICIATING_UNCERTAINTY = "Officiating is an unscored wild card. No player intent or game-fixing is inferred. Energy describes tempo and mood, not a final score or guaranteed outcome.";
 
 export interface OrderedSignal { side: "home" | "away"; weight: number; priority?: number; appliedWeight?: number; weightMultiplier?: number }
-/** Cap ALL lower-priority opposition together, so no number of lower signals reverses a lead. */
+/** Presence, not counts or magnitudes, determines the first primary reading. */
+export function resolveSportsOrder(votes: OrderedSignal[]): { side: "home" | "away" | null; priority: number | null; conflict: boolean } {
+  const tiers = [...new Set(votes.map(v => v.priority ?? 99))].filter(tier => tier < 8).sort((a, b) => a - b);
+  for (const priority of tiers) {
+    const signals = votes.filter(v => v.priority === priority);
+    const home = signals.some(v => v.side === "home"), away = signals.some(v => v.side === "away");
+    if (home && away) return { side: null, priority, conflict: true };
+    if (home || away) return { side: home ? "home" : "away", priority, conflict: false };
+  }
+  return { side: null, priority: null, conflict: false };
+}
+/** Compatibility for legacy consumers: a binary decisive marker, never weighted scoring. */
 export function enforceSportsLayerOrder<T extends OrderedSignal>(votes: T[]): void {
-  const tiers = [...new Set(votes.map(v => v.priority ?? 99))].sort((a, b) => a - b);
-  for (const tier of tiers) {
-    const margin = votes.filter(v => (v.priority ?? 99) <= tier).reduce((n, v) => n + (v.side === "home" ? v.weight : -v.weight), 0);
-    if (Math.abs(margin) < 1e-9) continue;
-    const side = margin > 0 ? "home" : "away";
-    const lower = votes.filter(v => (v.priority ?? 99) > tier && v.side !== side && v.weight > 0);
-    const opposition = lower.reduce((n, v) => n + v.weight, 0);
-    // Retain half of the higher lead even under arbitrary tuned weights.
-    const allowed = Math.abs(margin) / 2;
-    if (opposition <= allowed) continue;
-    for (const vote of lower) {
-      const factor = allowed / opposition;
-      vote.weight *= factor;
-      vote.appliedWeight = vote.weight;
-      vote.weightMultiplier = (vote.weightMultiplier ?? 1) * factor;
-    }
+  const read = resolveSportsOrder(votes);
+  let marked = false;
+  for (const vote of votes) {
+    vote.weight = !marked && vote.priority === read.priority && vote.side === read.side ? 1 : 0;
+    if (vote.weight === 1) marked = true;
+    vote.appliedWeight = vote.weight;
+    delete vote.weightMultiplier;
   }
 }

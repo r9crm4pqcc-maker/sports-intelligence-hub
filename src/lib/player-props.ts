@@ -4,7 +4,7 @@ import { normalizeSportsName, dateTuple, type SportsCatalogRecord } from "./spor
 import { runVotes, type VoteInput, type VotePerson } from "./vote-decode";
 import { readEntity, show } from "./full-decode";
 import { decodeLearnedGematria } from "./learned-screenshot-signals";
-import { sourceAgeCaution } from "./personal-cue-guidance";
+import { resolveSportsOrder } from "./sports-layer-policy";
 
 const SITE = "https://site.api.espn.com/apis/site/v2/sports";
 const cache = new Map<string, { expires: number; athletes: RosterAthlete[] }>();
@@ -41,20 +41,19 @@ export function playerInput(athlete: RosterAthlete, baseline: VoteInput): VoteIn
   const person: VotePerson = { name: athlete.name, role: athlete.position === "QB" ? "quarterback" : /^(SP|RP|P)$/.test(athlete.position) && athlete.league === "MLB" ? "pitcher" : athlete.position === "G" && athlete.league === "NHL" ? "goalie" : "player", dob: athlete.dob, jersey: athlete.jersey, dateSourceUrl: athlete.sourceUrl };
   return { ...baseline, [side]: { ...baseline[side], people: [...baseline[side].people, person], gematriaPeople: [person] } };
 }
-// Isolate the athlete's contribution using the SAME production scorer and active weights.
+// Isolate the athlete's contribution using the SAME order-only production scorer.
 // Team/venue context is held constant; no invented prop probabilities or stat projections.
 export function scorePlayerForGameDay(athlete: RosterAthlete, baseline: VoteInput): ScoredPlayerProp | null {
   const dob = dateTuple(athlete.dob);
   if (!dob) return null;
-  const side = athlete.isHome ? "home" : "away", other = side === "home" ? "away" : "home";
+  const side = athlete.isHome ? "home" : "away";
   const input = playerInput(athlete, baseline);
   const before = runVotes(baseline), after = runVotes(input);
-  const score = (after[side] - after[other]) - (before[side] - before[other]);
-  const old = new Map(before.votes.map(v => [v.eventKey, v.weight]));
-  const signals = after.votes.filter(v => !v.reason.startsWith("Tiebreaker:")).flatMap(v => {
-    const delta = (v.weight - (old.get(v.eventKey) ?? 0)) * (v.side === side ? 1 : -1);
-    return Math.abs(delta) > 0.00001 ? [{ label: v.reason, delta }] : [];
-  });
+  const existing = new Set(before.votes.map(v => v.eventKey));
+  const added = after.votes.filter(v => !existing.has(v.eventKey));
+  const ordered = resolveSportsOrder(added);
+  const score = ordered.side === null ? 0 : ordered.side === side ? 1 : -1;
+  const signals = added.map(v => ({ label: v.reason, delta: v.side === side ? 1 : -1 }));
   const read = readEntity(dob, [input.year, input.month, input.day], input.hour ?? null, false, true);
   return { ...athlete, score, alignment: score > 0 ? "Aligned" : score < 0 ? "Caution" : "Mixed", lifePathLabel: show(read.lp), personalYearLabel: show(read.py), personalMonthLabel: show(read.pm), propCalls: propCalloutsForPlayer(athlete.league, athlete.position), signals, input, ageCaution: null };
 }
@@ -88,7 +87,7 @@ export async function loadAlignedPropsForGames(league: string, games: ESPNGame[]
       try { roster = await fetchRoster(league, game, isHome, year); } catch { failedTeams++; return; }
       if (cancelled()) return;
       const raw = buildSportsInput(game, year, month, day, league, catalog);
-      const baseline: VoteInput = { ...raw, weightProfileOverride: profile, home: { ...raw.home, people: raw.home.people.filter(p => /^(coach|manager|owner|staff)$/.test(p.role)), gematriaPeople: [] }, away: { ...raw.away, people: raw.away.people.filter(p => /^(coach|manager|owner|staff)$/.test(p.role)), gematriaPeople: [] } };
+      const baseline: VoteInput = { ...raw, home: { ...raw.home, people: raw.home.people.filter(p => /^(coach|manager|owner|staff)$/.test(p.role)), gematriaPeople: [] }, away: { ...raw.away, people: raw.away.people.filter(p => /^(coach|manager|owner|staff)$/.test(p.role)), gematriaPeople: [] } };
       for (let n = 0; n < roster.length; n++) {
         if (cancelled()) return;
         const source = roster[n];

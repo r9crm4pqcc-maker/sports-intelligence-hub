@@ -35,11 +35,11 @@ use the editor.
 - The app shell renders inside ClientOnly in __root. Why: imported code reads localStorage during render.
 - ESPN/FanDuel and RotoWire feeds go through server routes under src/routes/api/sports-data. Why: browser cannot call those hosts directly (CORS).
 - tsconfig strict extras (noUncheckedIndexedAccess, exactOptionalPropertyTypes, etc.) are off. Why: imported code was written without them.
-- Learned Code weights: sports-weight-profile.json `leagues` holds a per-sport best-replay fit, with `global` as fallback. Why: each sport scores best with its own weights.
+- Sports picks resolve the first primary tier by signal presence, never counts or weights; conflicting primary signals are a pass and seasoning cannot decide. Why: order alone governs the sports system.
 - runVotes is the sole active sports scorer; Full Decode is display-only and legacy Story blending is disabled. Why: retired factors must not re-enter picks through summaries, props or replay.
 - Uploaded knowledge documents are applied as app logic, not stored as article pages. Why: the user wants the knowledge active, not a reading library.
 - Planet transits come from astronomy-engine in src/lib/transits.ts (sidereal = tropical − Lahiri ayanamsa) and are display-only in the Western/Vedic "sky right now" cards; sports decode excludes them. Why: adds the requested transits without moving scored picks.
-- src/lib/nfl-season-2026.json holds exact app-captured NFL inputs with the user's own picks as labels; NFL weights are fitted against it. Why: the user's picks are the ground truth for NFL reading.
+- src/lib/nfl-season-2026.json holds exact app-captured NFL inputs with the user's own picks as labels; retain the labels independently of the scorer. Why: the user's picks are the ground truth for NFL reading.
 
 ## Category and research architecture
 - Keep Chart category panels in the imported chart page and date-cycle content in its own route; legacy chart URLs remain available so saved links do not break.
@@ -52,7 +52,7 @@ use the editor.
 - Date-type presentation derives from readDay tones through a shared formatter, without goal scoring. Why: the timing calendar and today's labels must use the same existing classification rules.
 - Sports people edits and approvals use authenticated Cloud documents with owner-only RLS, account-scoped local recovery and serialized debounced writes; manual edits remain higher priority than researched facts. Why: cross-device persistence must not mix users or overwrite corrections.
 - Western sign readings live in a shared browser-safe panel used by Western Chart, while life-path career stays in Life Path. Why: personal interpretations must not be duplicated in lookup categories.
-- Winner corrections store exact inputs independently of original forecasts; a serial resumable Web Worker evaluates the production scorer and promotes only per-sport replay improvements without losing existing replay wins. Why: responsive user feedback must not inflate original accuracy or replace a better sport profile.
+- Winner corrections remain saved independently of forecasts; do not start sports tuning workers or apply saved profiles. Why: result corrections must not change the order-only policy.
 - Trading learning reads completed Nasdaq stock/ETF sessions and Coinbase UTC crypto sessions, fits shared compatibility parts, stores weights and first forecasts per user, and excludes partial sessions and late observations from forward accuracy. Why: measured results stay separate from replay fit; index proxies and crypto benchmarks are disclosed.
 
-- Sports signals use stable kept-rule IDs and priority caps even in raw fitting mode. Why: learned weights cannot reactivate retired factors or reverse the required hierarchy.
+- Sports signals use stable kept-rule IDs and ordered resolution across boards and props; legacy weight overrides are inert. Why: removed factors and tuning cannot re-enter predictions.

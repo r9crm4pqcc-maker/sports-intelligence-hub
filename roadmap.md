@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Remove all sports weighting and automatic tuning; verify order-only picks, Chinese enemy-year precedence and seasoning-only support
+
 - [x] Apply kept sports factors, strict hierarchy and cycle boundaries to picks, props and tuning
 - [x] Remove obsolete factors from sports decode displays; verify rules and live board (104 tests, real NFL full decode on desktop/phone)
 - [x] Keep deeper number pairing and special dates free and unlocked (membership wording withdrawn)
