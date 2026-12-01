@@ -272,3 +272,26 @@ export function reviewOrder(store: LearningStore, minSample = 30): string[] {
   }
   return proposal;
 }
+
+// ─── Browser storage for the learning log ─────────────────────────────────────
+
+const STORE_KEY = "shem-ordered-decode-v1";
+
+export function loadOrderedStore(): LearningStore {
+  if (typeof window === "undefined") return emptyStore();
+  try {
+    const raw = window.localStorage.getItem(STORE_KEY);
+    return raw ? { ...emptyStore(), ...(JSON.parse(raw) as Partial<LearningStore>) } : emptyStore();
+  } catch {
+    return emptyStore();
+  }
+}
+
+export function saveOrderedStore(store: LearningStore): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORE_KEY, JSON.stringify(store));
+  } catch {
+    // Storage full or blocked: picks still show, they just aren't logged.
+  }
+}
