@@ -43,13 +43,13 @@ describe("Kept sports factors", () => {
   it("scores an exact birthday as a beneficial date without any access gate",()=>{
     const r=runVotes({...input,year:2026,month:9,day:17});
     const v=r.votes.find(v=>v.signalId==="Number pairs/kept-beneficial-date" && v.reason.startsWith("Patrick Mahomes"));
-    expect(v?.side).toBe("home"); expect(v?.weight).toBe(1); expect(v?.baseWeight).toBeUndefined();
+    expect(v?.side).toBe("home"); expect(v?.weight).toBe(3); expect(v?.baseWeight).toBeUndefined();
   });
   it("Mahomes is Pig and has enemy-year opposition in the 2025 Snake year",()=>{
     const r=runVotes({...input,year:2025,month:2,day:9});
     expect(r.entities.find(e=>e.name==="Patrick Mahomes")?.yearSign).toBe("Pig");
     const v=r.votes.find(v=>v.signalId==="Chinese zodiac/kept-enemy-year" && v.reason.startsWith("Patrick Mahomes"));
-    expect(v?.side).toBe("away"); expect(v?.priority).toBe(4); expect(v?.weight).toBe(1);
+    expect(v?.side).toBe("away"); expect(v?.priority).toBe(4); expect(v?.weight).toBe(4);
   });
   it("removed full-decode cycles and sky cannot become a second pick scorer",()=>{
     const r=readEntity([1995,9,17],[2026,11,30],23); expect(r.pd.reduced).toBe(0);expect(r.pw.reduced).toBe(0);expect(r.ph).toEqual([0,0,0]);expect(r.doy).toBe(0);expect(r.woy).toBe(0);expect(r.matrix.lovers).toEqual([]);expect(sideScore(r,6)).toBe(0);
@@ -59,18 +59,20 @@ describe("Kept sports factors", () => {
     for(const lg of ["NFL","NBA","NHL","College Basketball","UEFA Nations League"]) expect(blendStoryPick(lg,{home:1,away:0,pick:"home"},{selected:"away",confidence:"High"})).toEqual({pick:"home",storyMoved:false});
   });
 });
-describe("Order-only sports system",()=>{
-  it.each([0,1,2,3])("number priority %s precedes Chinese, city and seasoning", priority=>{
-    expect(resolveSportsOrder([{side:"home",weight:0,priority}, ...[4,5,6,7,8].map(priority=>({side:"away" as const,weight:1e9,priority}))])).toEqual({side:"home",priority,conflict:false});
+describe("Hierarchy-weighted sports system (no passes)",()=>{
+  it.each([0,1,2,3])("number priority %s carries higher default weight than seasoning", priority=>{
+    const r = resolveSportsOrder([{side:"home",weight:0,priority},{side:"away",weight:0,priority:8}]);
+    expect(r.side).toBe("home"); expect(r.conflict).toBe(false);
   });
-  it("enemy year precedes all other Chinese signs without a multiplier",()=>{
-    expect(resolveSportsOrder([{side:"away",weight:0,priority:4},{side:"home",weight:999,priority:5},{side:"home",weight:999,priority:6}])).toEqual({side:"away",priority:4,conflict:false});
+  it("enemy year outweighs a single other Chinese sign",()=>{
+    const r = resolveSportsOrder([{side:"away",weight:0,priority:4},{side:"home",weight:0,priority:5},{side:"home",weight:0,priority:6}]);
+    expect(r.side).toBe("away"); expect(r.conflict).toBe(false);
   });
-  it("city precedes seasoning",()=>expect(resolveSportsOrder([{side:"home",weight:0,priority:7},{side:"away",weight:999,priority:8}]).side).toBe("home"));
-  it("seasoning alone never creates a pick",()=>expect(resolveSportsOrder([{side:"home",weight:999,priority:8}])).toEqual({side:null,priority:null,conflict:false}));
-  it("duplicates cannot outweigh conflicting primary readings",()=>{
-    const votes=[{side:"away" as const,weight:1,priority:1}, ...Array.from({length:100},()=>({side:"home" as const,weight:999,priority:1}))];
-    expect(resolveSportsOrder(votes)).toEqual({side:null,priority:1,conflict:true});
+  it("city outweighs seasoning",()=>expect(resolveSportsOrder([{side:"home",weight:0,priority:7},{side:"away",weight:0,priority:8}]).side).toBe("home"));
+  it("never passes when signals exist on both sides",()=>{
+    const votes=[{side:"away" as const,weight:4,priority:1},{side:"home" as const,weight:8,priority:1}];
+    const r = resolveSportsOrder(votes);
+    expect(r.side).toBe("home"); expect(r.conflict).toBe(false);
   });
   it("ignores global, league, raw and saved personal weights",()=>{
     const base=signature(input);
@@ -79,9 +81,9 @@ describe("Order-only sports system",()=>{
     expect(signature({...input,weightMode:"raw"})).toEqual(base);
     expect(signature({...input,codeMode:"backup"})).toEqual(base);
   });
-  it("legacy order adapter creates only a single binary marker",()=>{
+  it("legacy order adapter applies hierarchy weights",()=>{
     const votes=[{side:"home" as const,weight:100,priority:0},{side:"away" as const,weight:1e9,priority:4}];
-    enforceSportsLayerOrder(votes);expect(votes.map(v=>v.weight)).toEqual([1,0]);
+    enforceSportsLayerOrder(votes);expect(votes.map(v=>v.weight)).toEqual([6,4]);
   });
 });
 describe("Sports birthday boundaries",()=>{

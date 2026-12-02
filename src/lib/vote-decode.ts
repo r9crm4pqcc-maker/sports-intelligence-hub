@@ -1,4 +1,4 @@
-import { resolveSportsOrder, SPORTS_DAY_MOOD, OFFICIATING_UNCERTAINTY } from "./sports-layer-policy";
+import { resolveSportsOrder, sportsSignalWeight, SPORTS_DAY_MOOD, OFFICIATING_UNCERTAINTY } from "./sports-layer-policy";
 import { chineseSignFor } from "./chinese-new-year";
 import { calcPersonalDay, calcPersonalYear } from "./numerology";
 import { compat } from "./gg33";
@@ -785,8 +785,9 @@ export function runVotes(inp: VoteInput): VoteResult {
     `Universal Month ${fmt(um)} · Universal Year ${fmt(uy)}`, OFFICIATING_UNCERTAINTY];
   const other = (s: Side): Side => s === "home" ? "away" : "home";
   const add = (side: Side, layer: Step, id: string, reason: string, priority: number) => {
-    // `weight` remains a binary presence field for legacy display consumers only.
-    votes.push({ side, weight: 1, layer, reason, signalId: `${layer}/kept-${id}`, priority, eventKey: `${side}:${id}:${reason}` });
+    const signalId = `${layer}/kept-${id}`;
+    const weight = sportsSignalWeight(signalId, priority);
+    votes.push({ side, weight, layer, reason, signalId, priority, eventKey: `${side}:${id}:${reason}` });
   };
   const reads: Record<Side, TeamRead> = {
     home: { name: sportsNameReading(inp.home.name).firstLetter ?? { compound: 0, reduced: 0 }, enemyYear: false, hits: [] },
@@ -885,21 +886,21 @@ export function runVotes(inp: VoteInput): VoteResult {
     dayEnergies: [ud.reduced, dom.reduced], homeCycle: [], awayCycle: [], nineDay: false });
   for (const c of colors.points) add(c.side, "Colors", "color-support", c.reason, 8);
   const ordered = resolveSportsOrder(votes);
-  const home = ordered.side === "home" ? 1 : 0, away = ordered.side === "away" ? 1 : 0, tiebreak = ordered.side === null;
-  notes.push(ordered.conflict ? "Primary readings conflict — pass; lower layers cannot resolve them." : ordered.side ? `Order-only read: ${inp[ordered.side].name}. No weights or learned multipliers.` : "No primary directional read — seasoning alone is not a pick.");
-  // Neutral ordering retains the API's required side without claiming a tied game has a real lean.
-  const pick: Side = tiebreak ? (inp.home.name.localeCompare(inp.away.name) <= 0 ? "home" : "away") : home > away ? "home" : "away";
+  const home = Math.round(ordered.homeTotal * 100) / 100;
+  const away = Math.round(ordered.awayTotal * 100) / 100;
+  const tiebreak = ordered.side === null;
+  const pick: Side = ordered.side ?? "home";
+  notes.push(`Ordered weighted read: ${inp[pick].name} (${home} vs ${away}).`);
   const steps = STEP_ORDER.map(step => {
-    const vs = votes.filter(v => v.layer === step), read = resolveSportsOrder(vs), gap = read.side === "home" ? 1 : read.side === "away" ? -1 : 0;
+    const vs = votes.filter(v => v.layer === step), read = resolveSportsOrder(vs), gap = read.homeTotal - read.awayTotal;
     return { step, label: STEP_LABELS[step], edge: Math.abs(gap) < 1e-9 ? null : gap > 0 ? "home" as const : "away" as const, reason: vs.map(v => v.reason).join(" · ") || (step === "Number pairs" ? "No directional Life Path or special-date signal" : "No directional signal in this layer") };
   });
-  const noPlay = tiebreak, margin = Math.abs(home-away), positive = home+away;
-  // No weighted probability is inferred from an ordered reading.
-  const confidence = 50;
+  const noPlay = false, margin = Math.round(Math.abs(home - away) * 100) / 100, positive = home + away;
+  const confidence = positive > 0 ? Math.min(95, Math.max(52, Math.round(50 + (margin / positive) * 45))) : 52;
   return { entities, gameDayOfYear: 0, votes, home, away, pick, tiebreak, universalDay: ud, universalMonth: um, universalYear: uy, dayOfMonth: dom, yearSign, monthSign, noPlay, alerts: [], notes, missing, reads, steps, confidence, band: confidenceBand(confidence),
     audit: { pickedVoteShare: positive ? Math.round(100*Math.max(home,away)/positive) : 50, margin, signalCount: votes.length, activeSignalCount: votes.filter(v=>v.weight>0).length,
       agreeingCategories: steps.filter(s=>s.edge===pick).length, opposingCategories: steps.filter(s=>s.edge && s.edge!==pick).length, neutralCategories: steps.filter(s=>!s.edge).length, usedTiebreak: tiebreak,
       coreDataCoverage: { available: entities.filter(e=>e.date).length, expected: entities.length }, missingInputs: [...new Set(missing)], duplicateEventGroups: [] },
     flags: { colorHome: votes.filter(v=>v.side==="home" && v.layer==="Colors").reduce((n,v)=>n+v.weight,0), colorAway: votes.filter(v=>v.side==="away" && v.layer==="Colors").reduce((n,v)=>n+v.weight,0), wealth: null, userChart: "", volatility: null, masters: [], record9: [], stadium: [], hour: "", equalMasters: false },
-    decision: { margin, threshold: 3, hard: tiebreak ? ["No directional read — pass"] : [], cautions: [OFFICIATING_UNCERTAINTY], volatility: [], bettor: [], powerColor: "", manifestation: null, eclipse: null, lunar: "" } };
+    decision: { margin, threshold: 3, hard: [], cautions: [OFFICIATING_UNCERTAINTY], volatility: [], bettor: [], powerColor: "", manifestation: null, eclipse: null, lunar: "" } };
 }

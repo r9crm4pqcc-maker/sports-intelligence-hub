@@ -68,7 +68,7 @@ describe("Automatic corrected winners", () => {
     const original = runVotes(input);
     const rows = recordFinalWinners([], [observation], "2026-12-01");
     const row = rows[0]; if(!row) throw new Error("Result missing");
-    expect(reviewWinnerCorrection(row).priority).toBe(null); expect(reviewWinnerCorrection(row).status).toBe("pass");
+    expect(reviewWinnerCorrection(row).priority).toBe(null); expect(reviewWinnerCorrection(row).status).toBe("miss");
     expect(runVotes(input)).toEqual(original);
   });
 });
