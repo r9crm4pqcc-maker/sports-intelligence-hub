@@ -16,19 +16,20 @@ export type Database = {
     Tables: {
       prediction_training: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           kind: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          data?: Json
+          data?: NonNullable<Json>
           kind: string
           updated_at?: string
           user_id: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           kind?: string
           updated_at?: string
           user_id?: string
@@ -43,6 +44,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           activation_date: string
           active?: boolean
@@ -62,19 +64,20 @@ export type Database = {
       sports_people_edits: {
         Row: {
           game_key: string
-          people: Json
+          people: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           game_key: string
-          people: Json
+          people: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
         Update: {
           game_key?: string
-          people?: Json
+          people?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -82,19 +85,20 @@ export type Database = {
       }
       sports_research_approvals: {
         Row: {
-          approved: Json
+          approved: NonNullable<Json>
           research_key: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          approved?: Json
+          approved?: NonNullable<Json>
           research_key: string
           updated_at?: string
           user_id: string
         }
         Update: {
-          approved?: Json
+          approved?: NonNullable<Json>
           research_key?: string
           updated_at?: string
           user_id?: string
@@ -104,19 +108,20 @@ export type Database = {
       sports_research_cache: {
         Row: {
           checked_at: string
-          facts: Json
+          facts: NonNullable<Json>
           research_key: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           checked_at?: string
-          facts?: Json
+          facts?: NonNullable<Json>
           research_key: string
           user_id: string
         }
         Update: {
           checked_at?: string
-          facts?: Json
+          facts?: NonNullable<Json>
           research_key?: string
           user_id?: string
         }
