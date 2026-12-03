@@ -32,6 +32,7 @@ import { bestSystemPlay } from "@/lib/sports-market";
 import { BEST_SYSTEM_PLAY_UPDATED_EVENT, captureBestSystemPlay, findSavedBestSystemPlay, readBestSystemPlayArchive, settleBestSystemPlayGames } from "@/lib/sports-market-forward";
 import { keyPersonRoleForLeague, preferredKeyPlayerForTeam } from "@/lib/sports-method-candidate";
 import { centralDateParts, pregameGameForReplay } from "@/lib/sports-pregame-record";
+import { MonteCarloPanel } from "@/components/monte-carlo-panel";
 
 const cap = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 const autoMatchupCache = new Map<string, AutoMatchup>();
@@ -916,6 +917,7 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
             </p>
           </div>
         )}
+        <MonteCarloPanel vote={v} homeTeam={game.homeTeam} awayTeam={game.awayTeam} />
         <button type="button" onClick={() => setOpenDecode((v) => !v)} className="mt-3 w-full rounded-lg py-2 text-[11px] font-bold tracking-[0.12em]" style={{ background: "hsl(var(--muted))", color: "hsl(var(--foreground))", border: "1px solid hsl(var(--border))" }}>
           {openDecode ? "HIDE FULL DECODE" : "SHOW FULL DECODE"}
         </button>

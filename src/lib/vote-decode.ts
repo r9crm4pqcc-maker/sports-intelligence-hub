@@ -1,9 +1,9 @@
-import { resolveSportsOrder, sportsSignalWeight, SPORTS_DAY_MOOD, OFFICIATING_UNCERTAINTY } from "./sports-layer-policy";
 import { chineseSignFor } from "./chinese-new-year";
 import { calcPersonalDay, calcPersonalYear } from "./numerology";
 import { compat } from "./gg33";
-// Order alone governs sports; names use first-letter/first-vowel seasoning only.
-import { sportsNameReading } from "./sports-name-reading";
+// Learned follows the user-specified hierarchy: numerology leads; zodiac and
+// planetary layers modify it; colors and full gematria remain supporting.
+import { pythagoreanValue } from "./numerology";
 import { chineseYear, moonPhase, moonPhaseAt } from "./sports-decode";
 import { healingood } from "./healingood";
 import { colorsForDay } from "./colorology";
@@ -14,6 +14,7 @@ import { TEAM_COLORS } from "./sports-colors";
 import { sportsCycles, venueLocalTimeLabel } from "./sports-cycles";
 import { masterRuleVotes } from "./sports-master-rules";
 import { COLOR_PRIMARY, learnedColorLabel, learnedColorNumber, learnedColorNumbers, sumTeamLogoColors, teamLogoColorCodeLabel } from "./sports-color-code";
+import { calibratedWeightDetails } from "./sports-weights";
 import { COMPAT as LEARNED_COMPAT } from "./sports-decode";
 import { recordVibrations } from "./sports-record-vibrations";
 import { learnedScreenshotVotes } from "./learned-screenshot-signals";
@@ -447,7 +448,6 @@ export interface TeamRead { lp?: Num; foundedDay?: Num; sign?: Sign; name: Num; 
 export interface EntityProfile {
   side: Side | "venue"; role: string; name: string; date?: string;
   lp?: Num; dayOfYear?: number; dayEnergy?: Num; yearSign?: Sign; monthSign?: Sign;
-  secondary?: Num; py?: Num; pm?: Num;
   pd?: Num; pdRel?: string; lucky?: number;
 }
 /** CUE Lucky Number: first digit of birth month + last non-zero digit of birth year, kept whole. */
@@ -513,7 +513,7 @@ export interface VoteAudit {
   duplicateEventGroups: { eventKey: string; signals: string[] }[];
 }
 export const SPIRITUAL_SWEEP = false; // tested on Nov. 7–20 replay: 1 gained, 7 lost — kept off
-export const STEP_ORDER: Step[] = ["Game-day energy", "Number pairs", "Chinese zodiac", "Team core", "Stars & venue", "Colors"];
+export const STEP_ORDER: Step[] = ["Game-day energy", "Team core", "Number pairs", "Chinese zodiac", "Stars & venue", "Colors", "Records"];
 export const STEP_LABELS: Record<Step, string> = {
   "Game-day energy": "1 · Game-day energy", "Team core": "2 · Team identity", "Number pairs": "3 · Number pairs",
   "Chinese zodiac": "4 · Chinese zodiac", "Stars & venue": "5 · Location Decode", "Colors": "6 · Colorology (0–2)", "Records": "7 · Records",
@@ -774,133 +774,696 @@ export function championshipAlerts(p: VotePerson, league?: string, universalDay?
   return out;
 }
 
-/** Active sports scorer: removed factors cannot enter through weights, replay, or props. */
 export function runVotes(inp: VoteInput): VoteResult {
-  const ud = lifePath(inp.year, inp.month, inp.day), dom = dayEnergy(inp.day);
-  const uy: Num = { compound: sumDigits(inp.year), reduced: reduceNum(sumDigits(inp.year)) };
-  const um: Num = { compound: uy.reduced + inp.month, reduced: reduceNum(uy.reduced + inp.month) };
-  const yearSign = chineseSign(inp.year, inp.month, inp.day), monthSign = chineseMonthSign(inp.month, inp.day);
-  const votes: Vote[] = [], entities: EntityProfile[] = [], missing: string[] = [];
-  const notes = [`Universal Day ${fmt(ud)}: ${SPORTS_DAY_MOOD[ud.reduced] ?? "Mixed energy"}. Secondary ${fmt(dom)}: ${SPORTS_DAY_MOOD[dom.reduced] ?? "Mixed energy"}.`,
-    `Universal Month ${fmt(um)} · Universal Year ${fmt(uy)}`, OFFICIATING_UNCERTAINTY];
-  const other = (s: Side): Side => s === "home" ? "away" : "home";
-  const add = (side: Side, layer: Step, id: string, reason: string, priority: number) => {
-    const signalId = `${layer}/kept-${id}`;
-    const weight = sportsSignalWeight(signalId, priority);
-    votes.push({ side, weight, layer, reason, signalId, priority, eventKey: `${side}:${id}:${reason}` });
+  const candidateMethod = inp.candidateMethod ?? (inp.codeMode !== "backup");
+  const compareNumbers = (a: number, b: number) =>
+    inp.codeMode === "backup" ? numberRelation(a, b) : learnedNumberRelation(a, b);
+  const ud = lifePath(inp.year, inp.month, inp.day);
+  const dom = dayEnergy(inp.day);
+  const dayNums = [...new Set([ud.reduced, dom.reduced, ...(dom.compound === 28 ? [8, 1] : [])])];
+  const championshipGame = !inp.individual && isChampionshipEvent(inp.eventName);
+  const yearSign = chineseSign(inp.year, inp.month, inp.day);
+  const monthSign = chineseMonthSign(inp.month, inp.day);
+  const votes: Vote[] = []; const alerts: string[] = []; const notes: string[] = []; const missing: string[] = [];
+  const add = (side: Side, weight: number, layer: Step, reason: string, signalId?: string) => votes.push({
+    side, weight, layer, reason, baseWeight: weight, weightMultiplier: 1, appliedWeight: weight,
+    weightSource: "unscaled", signalId: signalId ?? `${layer}/${ruleId(reason)}`,
+    eventKey: `${side}:${reason.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()}`,
+  });
+  const other = (s: Side): Side => (s === "home" ? "away" : "home");
+  const teams: [Side, VoteTeam][] = [["home", inp.home], ["away", inp.away]];
+  const datePath = (date: readonly [number, number, number], founding = false): Num => {
+    if (candidateMethod) {
+      return candidateSportsLifePath(date[0], date[1], date[2], chineseYear(date[0], date[1], date[2]) === "Snake");
+    }
+    return (founding ? foundingPath : lifePath)(date[0], date[1], date[2]);
   };
-  const reads: Record<Side, TeamRead> = {
-    home: { name: sportsNameReading(inp.home.name).firstLetter ?? { compound: 0, reduced: 0 }, enemyYear: false, hits: [] },
-    away: { name: sportsNameReading(inp.away.name).firstLetter ?? { compound: 0, reduced: 0 }, enemyYear: false, hits: [] },
-  };
-  const profile = (side: Side | "venue", role: string, name: string, date?: readonly [number, number, number], founding = false) => {
-    const e: EntityProfile = { side, role, name };
-    if (date) {
-      const [y,m,d] = date, cycles = sportsCycles(m,d,inp.year,inp.month,inp.day);
-      Object.assign(e, { date: `${String(m).padStart(2,"0")}/${String(d).padStart(2,"0")}/${y}`, lp: (founding ? foundingPath : lifePath)(y,m,d), secondary: dayEnergy(d), dayEnergy: dayEnergy(d),
-        yearSign: chineseSign(y,m,d), monthSign: chineseMonthSign(m,d), lucky: luckyNumber(y,m), py: { compound: cycles.py.compound, reduced: cycles.py.root }, pm: cycles.pm });
-    } else missing.push(`${name} ${founding ? "founding" : "birth"} date`);
+
+  const reads = {} as Record<Side, TeamRead>;
+  for (const [s, t] of teams) {
+    const name = pythagoreanValue(t.name);
+    const r: TeamRead = { name: { compound: name.compound, reduced: name.reduced }, enemyYear: false, hits: [] };
+    if (t.founded) {
+      const [y, m, d] = t.founded;
+      r.lp = datePath([y, m, d], !inp.individual); r.foundedDay = dayEnergy(d); r.sign = chineseSign(y, m, d);
+      r.enemyYear = signRelation(r.sign, yearSign) === "enemy";
+      if (touches(r.lp, dayNums)) r.hits.push(`Life Path ${fmt(r.lp)}`);
+      if (touches(r.foundedDay, dayNums)) r.hits.push(`${inp.individual ? "born" : "founded"} on the ${ord(d)} (${fmt(r.foundedDay)})`);
+    } else missing.push(`${t.name} ${inp.individual ? "birth date" : "founding date"}`);
+    if (touches(r.name, dayNums)) r.hits.push(`team-name number ${fmt(r.name)}`);
+    reads[s] = r;
+  }
+  const dayLabel = `${fmt(ud)} & ${dom.reduced}`;
+  const entities: EntityProfile[] = [];
+  const pdRelTo = (pd: Num) => compareNumbers(pd.reduced, ud.reduced);
+  const profile = (side: EntityProfile["side"], role: string, name: string, b?: readonly [number, number, number], founding = false) => {
+    if (!b) { entities.push({ side, role, name }); return undefined; }
+    const [y, m, d] = b; const pd = personalDayFor(b, inp.year, inp.month, inp.day);
+     const e: EntityProfile = { side, role, name, date: `${m}/${d}/${y}`, lp: datePath([y, m, d], founding), dayOfYear: dayOfYear(y, m, d), dayEnergy: dayEnergy(d),
+      yearSign: chineseSign(y, m, d), monthSign: chineseMonthSign(m, d), lucky: luckyNumber(y, m), pd, pdRel: pdRelTo(pd) };
     entities.push(e); return e;
   };
-  // The only explicit directional day rule supplied is 6: home settles in.
-  if (!inp.individual && !inp.neutralSite && ud.reduced === 6) add("home", "Game-day energy", "universal-day-six", "Universal Day 6 — steady; home side settles in (tempo, not a score)", 0);
-  for (const side of ["home", "away"] as const) {
-    const t = inp[side], team = profile(side, inp.individual ? "Fighter" : "Team", t.name, t.founded, !inp.individual);
-    reads[side].lp = team.lp; reads[side].foundedDay = team.secondary; reads[side].sign = team.yearSign;
-    reads[side].enemyYear = !!team.yearSign && signRelation(team.yearSign, yearSign) === "enemy";
-    for (const p of t.people) profile(side, p.role, p.name, parseDob(p.dob) ?? undefined);
-  }
-  const pair = (side: Side, a: Num | undefined, b: Num | undefined, label: string, id: string, priority: number) => {
-    if (!a || !b) return;
-    const key = (n: Num) => n.compound === 28 ? 28 : n.reduced;
-    const rel = learnedNumberRelation(key(a), key(b));
-    notes.push(`${label}: ${fmt(a)} vs ${fmt(b)} — ${rel}`);
-    if (["friend","soulmate","same"].includes(rel)) add(side, "Number pairs", id, `${label}: ${fmt(a)} vs ${fmt(b)} — ${rel}`, priority);
-    if (["enemy","worst"].includes(rel)) add(other(side), "Number pairs", id, `${label}: ${fmt(a)} vs ${fmt(b)} — ${rel}`, priority);
+  const pdVote = (s: Side, e: EntityProfile | undefined, w: number, layer: Step) => {
+    if (!e?.pd) return;
+    const r = e.pdRel;
+    if (r === "same" || r === "friend" || r === "soulmate") add(s, w, layer, `${e.name} is in a Personal ${fmt(e.pd)} Day — ${r === "same" ? "matches" : "friendly with"} the ${ud.reduced} Universal Day`);
+    else if (r === "enemy" || r === "worst") add(other(s), w, layer, `${e.name} is in a Personal ${fmt(e.pd)} Day — enemy of the ${ud.reduced} Universal Day`);
   };
-  // User-confirmed November 29 read: team Life Path against Universal Day
-  // belongs to the leading day layer, not to seasoning or learned weights.
-  for (const side of ["home", "away"] as const)
-    pair(side, reads[side].lp, ud, `${inp[side].name} Life Path against Universal Day`, "team-lifepath-universal-day", 0);
-  // Like dimensions only: birthday/founding day vs calendar day, year vs year, month vs month.
-  for (const e of entities) {
-    if (e.side === "venue") continue;
-    const side = e.side;
-    pair(side, e.secondary, dom, `${e.name} secondary day against calendar day`, "secondary-day", 1);
-    pair(side, e.py, uy, `${e.name} Personal Year against Universal Year`, "personal-year", 2);
-    pair(side, e.pm, um, `${e.name} Personal Month against Universal Month`, "personal-month", 3);
-    // Birth/founding Life Paths only compare with other birth/founding Life Paths.
-    if (e.role !== "Team" && e.role !== "Fighter") pair(side, e.lp, reads[side].lp, `${e.name} Life Path against own team Life Path`, "lifepath-team", 7);
-    pair(side, e.lp, reads[other(side)].lp, `${e.name} Life Path against opponent Life Path`, "lifepath-opponent", 7);
-    const birth = e.role === "Team" || e.role === "Fighter" ? inp[side].founded : parseDob(inp[side].people.find(p=>p.name===e.name)?.dob);
-    if (birth) {
-      const tone = chartTone(birth, [inp.year,inp.month,inp.day]);
-      const special = tone === "Fatal" ? { id:"fatal-date",  side:other(side), label:"Fatal Attraction" } :
-        tone === "Challenging" ? { id:"challenging-date",  side:other(side), label:tone } :
-        tone === "Soulmate" ? { id:"soulmate-date",  side, label:tone } :
-        tone === "Beneficial" ? { id:"beneficial-date",  side, label:tone } : null;
-      if (special) add(special.side, "Number pairs", special.id, `${e.name}: ${special.label} game date`, 3);
+  for (const [s, t] of teams) {
+    pdVote(s, profile(s, inp.individual ? "Fighter" : "Team", t.name, t.founded, !inp.individual), 1, "Game-day energy");
+    for (const p of t.people) pdVote(s, profile(s, p.role === "pitcher" ? "Pitcher" : p.role === "goalie" ? "Goalie" : p.role === "quarterback" ? "QB" : p.role === "coach" || p.role === "manager" ? "Coach" : "Player", p.name, parseDob(p.dob) ?? undefined), 0.5, "Stars & venue");
+  }
+  if (!inp.individual) {
+    if (inp.stadium || inp.stadiumOpened) pdVote("home", profile("venue", "Stadium", inp.stadium ?? "Stadium", inp.stadiumOpened), 0.5, "Stars & venue");
+    if (inp.city || inp.cityFounded) pdVote("home", profile("venue", "City", inp.city ?? "City", inp.cityFounded), 0.25, "Stars & venue");
+  }
+
+  // Step 1+2: game-day energy (×2)
+  const hh = reads.home.hits.length, ah = reads.away.hits.length;
+  if (hh !== ah) {
+    const s: Side = hh > ah ? "home" : "away";
+    add(s, 2, "Game-day energy", `${(s === "home" ? inp.home : inp.away).name} touches today's ${dayLabel}: ${reads[s].hits.join(", ")}${reads[other(s)].hits.length ? "" : " — the other side touches nothing"}`);
+  }
+  // Team core (×2)
+  const hc = coreStrength(reads.home), ac = coreStrength(reads.away);
+  if (hc !== ac && hc && ac) {
+    const s: Side = hc > ac ? "home" : "away";
+    add(s, 2, "Team core", `${(s === "home" ? inp.home : inp.away).name} carries the stronger signature (Life Path ${fmt(reads[s].lp!)}${reads[s].foundedDay?.compound === 28 ? ", founded on the 28th" : ""})`);
+  }
+  // Step 3: number pairs vs the day
+  for (const [s, t] of teams) {
+    const lp = reads[s].lp; if (!lp) continue;
+    const relationshipNumber = inp.codeMode === "backup"
+      ? lp.reduced
+      : lp.compound === 28 ? 28 : lp.reduced;
+    const rel = compareNumbers(relationshipNumber, ud.reduced);
+    if (rel === "worst" || rel === "enemy") {
+      const pairLabel = lp.compound === 28 ? fmt(lp) : String(lp.reduced);
+      add(other(s), 1, "Number pairs", `${t.name} Life Path ${pairLabel} vs ${ud.reduced} Universal Day — ${rel === "worst" ? "strongest worst-enemy pair" : "enemies"}`);
     }
-    const nameRead = sportsNameReading(e.name);
-    for (const [label,n] of [["first-letter",nameRead.firstLetter],["first-vowel",nameRead.firstVowel]] as const) {
-      if (!n) continue;
-      if(n.reduced===dom.reduced) add(side,"Stars & venue",label,`${e.name} ${label} ${n.letter} = ${fmt(n)} supports secondary ${fmt(dom)}`,8);
-    }
-    const sg = e.yearSign;
-    if (sg) {
-      const opponent = reads[other(side)].sign;
-      if (opponent) {
-        const rel = signRelation(sg, opponent);
-        notes.push(`${e.name} (${sg}) against ${inp[other(side)].name} (${opponent}): ${rel}`);
-        if (rel === "friend") add(side, "Chinese zodiac", "opponent-trine", `${e.name} (${sg}) aligns with ${opponent} opponent`, 5);
-        if (rel === "enemy") add(other(side), "Chinese zodiac", "opponent-clash", `${e.name} (${sg}) clashes with ${opponent} opponent`, 5);
+    if (rel === "soulmate" || rel === "friend") add(s, 1, "Number pairs", `${t.name} Life Path ${lp.reduced} is ${rel === "soulmate" ? "soulmates" : "best friends"} with the ${ud.reduced} day`);
+  }
+  // Frequency lock (Learned only): a team whose Life Path matches the Universal Day
+  // while the opponent's Life Path is an enemy of that day — numerology outranks records.
+  if (inp.codeMode !== "backup") {
+    for (const [s, t] of teams) {
+      const lp = reads[s].lp, opp = reads[other(s)].lp;
+      if (!lp || !opp || lp.reduced !== ud.reduced || opp.reduced === ud.reduced) continue;
+      const oppRel = compareNumbers(opp.compound === 28 ? 28 : opp.reduced, ud.reduced);
+      if (oppRel === "worst" || oppRel === "enemy") {
+        add(s, 1, "Number pairs", `Frequency lock — ${t.name} Life Path ${lp.reduced} matches the ${ud.reduced} Universal Day while ${(s === "home" ? inp.away : inp.home).name} Life Path ${opp.reduced} is its ${oppRel === "worst" ? "worst" : ""} enemy`);
       }
-      const yr = signRelation(sg, yearSign);
-      if (yr === "enemy") add(other(side), "Chinese zodiac", "enemy-year", `${e.name} (${sg}) is in an enemy year (${yearSign}) — lay low`, 4);
-      if (yr === "friend") add(side, "Chinese zodiac", "year-trine", `${e.name} (${sg}) aligns with ${yearSign} game year`, 6);
-    }
-    if (e.monthSign) {
-      const rel = signRelation(e.monthSign, monthSign);
-      if (rel === "friend") add(side, "Chinese zodiac", "month-trine", `${e.name} Chinese birth/founding month (${e.monthSign}) aligns with ${monthSign} game month`, 6);
-      if (rel === "enemy") add(other(side), "Chinese zodiac", "month-clash", `${e.name} Chinese birth/founding month (${e.monthSign}) clashes with ${monthSign} game month`, 6);
-    }
-    if (e.lucky != null && reduceNum(e.lucky) === dom.reduced) add(side, "Stars & venue", "lucky", `${e.name} Lucky Number ${e.lucky} supports secondary ${fmt(dom)}`, 8);
-    const p = inp[side].people.find(p => p.name === e.name);
-    if (p?.jersey && /^\d+$/.test(p.jersey) && reduceNum(Number(p.jersey)) === dom.reduced)
-      add(side, "Stars & venue", "jersey", `${e.name} jersey #${p.jersey} supports secondary ${fmt(dom)}`, 8);
-  }
-  const hlp = reads.home.lp, alp = reads.away.lp;
-  if (hlp && alp) notes.push(`Life Path against Life Path: ${fmt(hlp)} vs ${fmt(alp)}${hlp.reduced === alp.reduced ? " — same energy" : ""}.`);
-  const city = profile("venue", "City", inp.city ?? "Host city", inp.cityFounded, true);
-  for (const side of ["home", "away"] as const) {
-    const lp = reads[side].lp;
-    if (lp && city.lp && lp.reduced === city.lp.reduced) add(side, "Team core", "city-lifepath", `${inp[side].name} founding Life Path ${fmt(lp)} matches ${city.name} Life Path ${fmt(city.lp)} — Life Path against Life Path`, 7);
-    const nameRead = sportsNameReading(inp[side].name);
-    for (const [label, n] of [["first-letter", nameRead.firstLetter], ["first-vowel", nameRead.firstVowel]] as const) {
-      if (!n) continue;
-      notes.push(`${inp[side].name} ${label}: ${n.letter} = ${fmt(n)} — seasoning only`);
-      // Entity seasoning was already scored once above; this is display context only.
     }
   }
-  const colors = colorStack({ homeColors: inp.home.colors, awayColors: inp.away.colors,
-    dayEnergies: [ud.reduced, dom.reduced], homeCycle: [], awayCycle: [], nineDay: false });
-  for (const c of colors.points) add(c.side, "Colors", "color-support", c.reason, 8);
-  const ordered = resolveSportsOrder(votes);
-  const home = Math.round(ordered.homeTotal * 100) / 100;
-  const away = Math.round(ordered.awayTotal * 100) / 100;
-  const tiebreak = ordered.side === null;
-  const pick: Side = ordered.side ?? "home";
-  notes.push(`Ordered weighted read: ${inp[pick].name} (${home} vs ${away}).`);
-  const steps = STEP_ORDER.map(step => {
-    const vs = votes.filter(v => v.layer === step), read = resolveSportsOrder(vs), gap = read.homeTotal - read.awayTotal;
-    return { step, label: STEP_LABELS[step], edge: Math.abs(gap) < 1e-9 ? null : gap > 0 ? "home" as const : "away" as const, reason: vs.map(v => v.reason).join(" · ") || (step === "Number pairs" ? "No directional Life Path or special-date signal" : "No directional signal in this layer") };
+  // Step 4: Chinese year / month
+  const hs = reads.home.sign, as = reads.away.sign;
+  if (hs && as && hs === as) notes.push(`Both teams are ${hs} — zodiac is a wash`);
+  else for (const [s, t] of teams) {
+    const sg = reads[s].sign; if (!sg) continue;
+    if (reads[s].enemyYear) {
+      add(other(s), 1, "Chinese zodiac", `${t.name} (${sg}) is in its enemy year — ${yearSign} year strains it`);
+      if (championshipGame) {
+        add(other(s), 0.35, "Chinese zodiac", `${t.name} is in its enemy animal year during a championship — low-weight title-stage signal`);
+      }
+    }
+    const yr = signRelation(sg, yearSign) === "friend", mo = signRelation(sg, monthSign) === "friend";
+    if (yr || mo) add(s, 1, "Chinese zodiac", `${t.name} (${sg}) shares a trine with the ${[yr && `${yearSign} year`, mo && `${monthSign} month`].filter(Boolean).join(" and ")}`);
+    if (!reads[s].enemyYear && signRelation(sg, yearSign) !== "friend") {
+      const sec = secretRelation(sg, yearSign);
+      if (sec === "secret-friend") add(s, 0.5, "Chinese zodiac", `${t.name} (${sg}) is secret friends (Liu He) with the ${yearSign} year`);
+      if (sec === "secret-enemy") add(other(s), 0.5, "Chinese zodiac", `${t.name} (${sg}) is secret enemies (Liu Hai) with the ${yearSign} year`);
+    }
+    if (signRelation(sg, monthSign) !== "friend" && signRelation(sg, monthSign) !== "enemy") {
+      const sec = secretRelation(sg, monthSign);
+      if (sec === "secret-friend") add(s, 0.5, "Chinese zodiac", `${t.name} (${sg}) is secret friends (Liu He) with the ${monthSign} month`);
+      if (sec === "secret-enemy") add(other(s), 0.5, "Chinese zodiac", `${t.name} (${sg}) is secret enemies (Liu Hai) with the ${monthSign} month`);
+    }
+  }
+  if (!inp.individual) {
+    for (const [label, dt, nm] of [["City", inp.cityFounded, inp.city], ["Stadium", inp.stadiumOpened, inp.stadium]] as const) {
+      if (!dt) continue;
+      const sg = chineseSign(dt[0], dt[1], dt[2]);
+      const rel = signRelation(sg, yearSign);
+      const who = `${label} ${nm ?? ""} (${sg})`;
+      if (rel === "friend") add("home", 0.35, "Chinese zodiac", `${who} trines the ${yearSign} year — home building`);
+      if (rel === "enemy") add("away", 0.35, "Chinese zodiac", `${who} clashes with the ${yearSign} year`);
+      const sec = rel === "neutral" ? secretRelation(sg, yearSign) : null;
+      if (sec === "secret-friend") add("home", 0.25, "Chinese zodiac", `${who} is secret friends with the ${yearSign} year`);
+      if (sec === "secret-enemy") add("away", 0.25, "Chinese zodiac", `${who} is secret enemies with the ${yearSign} year`);
+    }
+  }
+  // Step 5: stars, coaches, venue (small)
+  for (const [s, t] of teams) {
+    const oppSign = reads[other(s)].sign;
+    if (!t.people.length && !inp.individual) missing.push(`${t.name} starters/coach birthdays`);
+    for (const p of t.people) {
+      if (championshipGame) alerts.push(...championshipAlerts(p, inp.league, ud.reduced, candidateMethod));
+      const d = parseDob(p.dob); if (!d) { missing.push(`${p.name} birth date`); continue; }
+      const lp = datePath(d); const ps = chineseSign(d[0], d[1], d[2]);
+      if (inp.codeMode !== "backup") {
+        const relationshipNumber = lp.compound === 28 ? 28 : lp.reduced;
+        const lpDayRelation = compareNumbers(relationshipNumber, ud.reduced);
+        const roleWeight = /coach|manager|owner/i.test(p.role) ? 0.5 : 1;
+        const personLifePath = lp.compound === 28 ? fmt(lp) : String(lp.reduced);
+        if (lpDayRelation === "worst" || lpDayRelation === "enemy") {
+          add(other(s), roleWeight, "Number pairs", `${p.name} Life Path ${personLifePath} vs ${ud.reduced} Universal Day — ${lpDayRelation === "worst" ? "strongest worst-enemy pair" : "enemies"}`);
+        } else if (lpDayRelation === "soulmate" || lpDayRelation === "friend") {
+          add(s, roleWeight, "Number pairs", `${p.name} Life Path ${personLifePath} is ${lpDayRelation === "soulmate" ? "soulmates" : "best friends"} with the ${ud.reduced} Universal Day`);
+        }
+      }
+      if (shouldFadeNineLifePathStar(lp.reduced, ud.reduced, p.role)) {
+        add(other(s), 0.25, "Stars & venue", `${p.name} Life Path 9 on a pure 9 Universal Day — low-weight scoring-fade observation`);
+      }
+      if (championshipGame && signRelation(ps, yearSign) === "enemy") {
+        add(other(s), 0.35, "Chinese zodiac", `${p.name} (${ps}-year) is in its enemy animal year during a championship — low-weight title-stage signal`);
+      }
+      if (oppSign) {
+        const rel = signRelation(ps, oppSign);
+        if (rel === "enemy") add(other(s), 0.5, "Stars & venue", `${p.name} (${ps}) clashes with ${oppSign} opponent`);
+        if (rel === "friend") add(s, 0.5, "Stars & venue", `${p.name} (${ps}) is friendly with ${oppSign} opponent`);
+        if (rel === "neutral") {
+          const sec = secretRelation(ps, oppSign);
+          if (sec === "secret-friend") add(s, 0.35, "Chinese zodiac", `${p.name} (${ps}) is secret friends with the ${oppSign} opponent`);
+          if (sec === "secret-enemy") add(other(s), 0.35, "Chinese zodiac", `${p.name} (${ps}) is secret enemies with the ${oppSign} opponent`);
+        }
+      }
+      const oppLp = reads[other(s)].lp;
+      if ((p.role === "coach" || p.role === "manager") && oppLp) {
+        const pd = personalDayFor(d, inp.year, inp.month, inp.day);
+        const rel = compareNumbers(pd.reduced, oppLp.reduced);
+        if (rel === "same" || rel === "friend" || rel === "soulmate") add(s, 0.5, "Stars & venue", `${p.name} Personal Day ${fmt(pd)} is ${rel} with the opposing Life Path ${oppLp.reduced}`);
+        if (rel === "enemy" || rel === "worst") add(other(s), 0.5, "Stars & venue", `${p.name} Personal Day ${fmt(pd)} is ${rel} against the opposing Life Path ${oppLp.reduced}`);
+      }
+      if (touches(lp, dayNums) || touches(dayEnergy(d[2]), dayNums)) add(s, 0.5, "Stars & venue", `${p.name} (LP ${fmt(lp)}, born the ${ord(d[2])}) matches today`);
+      const j = Number(p.jersey);
+      if (j) {
+        const lucky = luckyNumber(d[0], d[1]);
+        const hits: string[] = [];
+      const isPlayer = candidateMethod
+        ? !["coach", "manager", "owner", "staff"].includes(p.role)
+        : p.role !== "coach" && p.role !== "manager";
+        const birthdayJersey = j === d[2];
+        if (dayNums.includes(j) || dayNums.includes(reduceNum(j))) hits.push("the day");
+        if (j === lucky || reduceNum(j) === reduceNum(lucky)) hits.push(`Lucky Number ${lucky}`);
+        if (j === lp.compound || j === lp.reduced || reduceNum(j) === lp.reduced) hits.push(`Life Path ${fmt(lp)}`);
+        if (birthdayJersey) hits.push(`Birthday Number ${d[2]}`);
+        if (hits.length) add(s, 0.5, "Stars & venue", `${p.name} #${j} scores with ${hits.join(", ")}`);
+        if (birthdayJersey && isPlayer) {
+          add(s, 0.2, "Stars & venue", `${p.name} jersey matches their Birthday Number — low-weight breakout-window hypothesis`);
+        }
+        const adjacentMaster = adjacentMasterForJersey(j);
+        if (adjacentMaster != null && isPlayer) {
+          add(s, 0.1, "Stars & venue", `${p.name} #${j} sits next to master number ${adjacentMaster} — low-weight jersey pattern`);
+        }
+      }
+    }
+  }
+  for (const [label, dt, nm] of [["Stadium", inp.stadiumOpened, inp.stadium], ["City", inp.cityFounded, inp.city]] as const) {
+    if (!dt || inp.individual) continue;
+    const lp = datePath(dt, true);
+    if (touches(lp, dayNums)) add("home", 0.5, "Stars & venue", `${label} ${nm ?? ""} (${dt[1]}/${dt[2]}/${dt[0]} → ${fmt(lp)}) matches today`);
+  }
+
+  // Lunar phase (secondary): new moon backs the starter (road attacker), full moon the finisher (home)
+  const exactMoon = inp.codeMode === "backup" || !inp.gameStartTime ? null : moonPhaseAt(inp.gameStartTime, inp.venueTimeZone);
+  const moonInfo = exactMoon ?? moonPhase(inp.year, inp.month, inp.day);
+  const moon = moonInfo.phase;
+  const moonRef = Date.UTC(2000, 0, 6) / 86400000;
+  const moonDay = Date.UTC(inp.year, inp.month - 1, inp.day) / 86400000;
+  const moonCycle = (((moonDay - moonRef) % 29.53059) + 29.53059) % 29.53059;
+  const moonIllum = exactMoon?.illumination ?? Math.round((1 - Math.cos((2 * Math.PI * moonCycle) / 29.53059)) / 2 * 100);
+  if (!inp.individual && moon === "New Moon") add("away", 0.25, "Game-day energy", "New moon (secondary) — starting energy backs the road attacker");
+  if (!inp.individual && moon === "Full Moon") add("home", 0.25, "Game-day energy", "Full moon (secondary) — finishing energy backs the home side");
+  if (hc && ac && hc !== ac) {
+    const favorite: Side = hc > ac ? "home" : "away";
+    const dog: Side = favorite === "home" ? "away" : "home";
+    if (moonInfo.bias === "FAVORITES") add(favorite, 0.15, "Game-day energy", `Moon ${moonIllum}% — light favorite modifier`);
+    if (moonInfo.bias === "UNDERDOGS" || moonInfo.bias === "SLIGHT UNDERDOGS") add(dog, 0.15, "Game-day energy", `Moon ${moonIllum}% — light underdog modifier`);
+  }
+  const localKickoff = exactMoon && inp.venueTimeZone
+    ? venueLocalTimeLabel(inp.gameStartTime!, inp.venueTimeZone)
+    : null;
+  const moonTimeContext = exactMoon
+    ? localKickoff ? ` at venue-local kickoff ${localKickoff}` : " at the exact kickoff instant (venue timezone not verified)"
+    : " using a date-level estimate because exact kickoff time is unavailable";
+  notes.push(`Moon: ${moon}, ${moonIllum}% lit${moonTimeContext}. ${moonInfo.biasNote}`);
+
+  if (!inp.individual && inp.stadiumOpened) {
+    for (const [s, t] of teams) {
+      if (!t.founded) continue;
+      const tone = chartTone(t.founded, inp.stadiumOpened);
+      const label = `${inp.stadium ?? "Stadium"} opened ${inp.stadiumOpened[1]}/${inp.stadiumOpened[2]}/${inp.stadiumOpened[0]} — ${tone} on ${t.name}'s chart`;
+      notes.push(label);
+      if (tone === "Beneficial" || tone === "Soulmate" || tone === "Lovers") add(s, 0.5, "Stars & venue", label);
+      if (tone === "Challenging" || tone === "Fatal") add(other(s), 0.5, "Stars & venue", label);
+      if (inp.cityFounded) {
+        const cityTone = chartTone(t.founded, inp.cityFounded);
+        const bad = (x: ChartTone) => x === "Challenging" || x === "Fatal";
+        if (bad(tone) && bad(cityTone)) add(other(s), 1, "Stars & venue", `City (${cityTone}) and stadium (${tone}) are both against ${t.name} — full point penalty`);
+      }
+    }
+  }
+
+  const weekRoot = reduceNum(isoWeekNum(inp.year, inp.month, inp.day));
+  const doyRoot = reduceNum(dayOfYear(inp.year, inp.month, inp.day));
+  for (const [s, t] of teams) {
+    const lp = reads[s].lp; if (!lp) continue;
+    if (lp.reduced === weekRoot) add(s, 0.15, "Game-day energy", `${t.name} Life Path ${lp.reduced} matches week-of-year root ${weekRoot}`);
+    if (lp.reduced === doyRoot && !reads[s].hits.length) add(s, 0.25, "Game-day energy", `${t.name} Life Path matches day-of-year root ${doyRoot}`);
+  }
+  const pole = (n: number): "friend" | "enemy" | "neutral" => {
+    const r = compareNumbers(n, ud.reduced);
+    if (r === "same" || r === "friend" || r === "soulmate") return "friend";
+    if (r === "enemy" || r === "worst") return "enemy";
+    return "neutral";
+  };
+  const hourLines: string[] = [];
+  if (inp.hour != null) {
+    const hourNum = (pd: number, h: number) => reduceNum(pd + sumDigits(h % 24));
+    const watch = (side: Side, who: string, b?: readonly [number, number, number]) => {
+      if (!b) return;
+      const pd = personalDayFor(b, inp.year, inp.month, inp.day).reduced;
+      const start = pole(hourNum(pd, inp.hour!));
+      const close = pole(hourNum(pd, inp.hour! + 3));
+      if ((start === "friend" && close === "enemy") || (start === "enemy" && close === "friend")) {
+        hourLines.push(`${who} flips ${start} → ${close} by the closing hour`);
+        if (close === "friend") add(side, 0.75, "Stars & venue", `${who} hour flips to friend at the close — closing hour is the heavy weight`);
+        else add(side === "home" ? "away" : "home", 0.75, "Stars & venue", `${who} hour flips to enemy at the close — fade this side late`);
+      }
+    };
+    for (const [s, t] of teams) {
+      watch(s, t.name, t.founded);
+      const key = t.people.find(p => p.role === "pitcher" || p.role === "quarterback" || p.role === "player");
+      watch(s, key?.name ?? "", parseDob(key?.dob) ?? undefined);
+    }
+    // Personal Hour Cycle (start → mid → close, closing weighted highest) for each team and its key person.
+    if (inp.codeMode !== "backup") {
+      const val = (p: "friend" | "enemy" | "neutral") => p === "friend" ? 1 : p === "enemy" ? -1 : 0;
+      const hourScore = (b?: readonly [number, number, number]) => {
+        if (!b) return 0;
+        const pd = personalDayFor(b, inp.year, inp.month, inp.day).reduced;
+        return 0.15 * val(pole(hourNum(pd, inp.hour!))) + 0.15 * val(pole(hourNum(pd, inp.hour! + 1))) + 0.4 * val(pole(hourNum(pd, inp.hour! + 3)));
+      };
+      const sideHour = (s: Side) => {
+        const t = s === "home" ? inp.home : inp.away;
+        const key = t.people.find(p => p.role === "pitcher" || p.role === "quarterback" || p.role === "player");
+        return hourScore(t.founded) + 0.5 * hourScore(parseDob(key?.dob) ?? undefined);
+      };
+      const diff = sideHour("home") - sideHour("away");
+      if (Math.abs(diff) >= 0.15) {
+        const s: Side = diff > 0 ? "home" : "away";
+        add(s, Math.min(1, Math.abs(diff)), "Game-day energy", `Personal hour cycle — ${(s === "home" ? inp.home : inp.away).name} holds the friendlier start → mid → closing hours (closing weighted highest)`);
+      }
+    }
+  } else hourLines.push("Kickoff hour not on the card yet, so the friend→enemy hour flip is not scored.");
+  if (!inp.individual) hourLines.push("No reliever or closer is in the feed. The closing-hour check uses the team and the posted starter.");
+
+  // Sports entities only. Personal calendar profiles never affect a sports pick.
+  const userChart = "";
+  const bettor: string[] = [];
+  const userHourEnemy = false;
+  const power = colorsForDay(ud.reduced, 3);
+  const powerColor = `Power colors: ${power.best.slice(0, 3).map(c => c.name).join(", ") || "none"}. Avoid ${power.avoid.slice(0, 2).map(c => c.name).join(", ") || "none"}.`;
+  const eclipseKey = `${inp.year}-${String(inp.month).padStart(2, "0")}-${String(inp.day).padStart(2, "0")}`;
+  const eclipse = ECLIPSES[eclipseKey] ? `${ECLIPSES[eclipseKey]} — eclipse day. Volatility is higher.` : null;
+  if (eclipse) alerts.push(eclipse);
+  const manifestation = inp.day === 28 || inp.day === 33 || ud.compound === 28 || ud.compound === 33 || ud.reduced === 33
+    ? `Manifestation day — ${inp.day === 28 || ud.compound === 28 ? "28" : "33"} energy is on the card.`
+    : null;
+  if (manifestation) notes.push(manifestation);
+  const nineCycle = entities.filter(e => e.pd && (e.pd.reduced === 9 || e.pd.compound === 9)).map(e => e.name);
+  const volatility: string[] = [...hourLines];
+  if (nineCycle.length) volatility.push(`9-cycle on ${nineCycle.join(", ")} — volatility, lean the under.`);
+
+  const wealth = null;
+
+  // Special-day notes + hard rule
+  for (const n of [ud.compound, inp.day]) if (SPECIAL_NUMBERS[n] && !notes.includes(SPECIAL_NUMBERS[n])) notes.push(SPECIAL_NUMBERS[n]);
+  let noPlay = ud.reduced === 9;
+  if (noPlay) notes.unshift("9 Universal Day — volatility is high. The pick still stands.");
+
+  const total = (s: Side) => +votes.filter(v => v.side === s).reduce((a, v) => a + v.weight, 0).toFixed(2);
+  const name = (sd: Side) => (sd === "home" ? inp.home : inp.away).name;
+
+  const masterWhy = (s: Side): string | null => {
+    const bits: string[] = [];
+    const lp = reads[s].lp;
+    const ent = entities.find(e => e.side === s && (e.role === "Team" || e.role === "Fighter"));
+    if (lp && (MASTERS.has(lp.reduced) || MASTERS.has(lp.compound))) bits.push(`Life Path ${fmt(lp)}`);
+    if (ent?.pd && (MASTERS.has(ent.pd.reduced) || MASTERS.has(ent.pd.compound))) bits.push(`Personal Day ${fmt(ent.pd)}`);
+    return bits.length ? bits.join(" + ") : null;
+  };
+  const venueMaster = entities
+    .filter(e => e.side === "venue" && ((e.lp && (MASTERS.has(e.lp.reduced) || MASTERS.has(e.lp.compound))) || (e.pd && (MASTERS.has(e.pd.reduced) || MASTERS.has(e.pd.compound)))))
+    .map(e => `${e.role} ${e.name} on a master`);
+  const homeMaster = masterWhy("home");
+  const awayMaster = masterWhy("away");
+  const masters: string[] = [];
+  const boostMaster = (s: Side, why: string) => {
+    const base = total(s);
+    const extra = Math.max(0.5, Math.round(base * 0.25 * 100) / 100);
+    add(s, extra, "Team core", `Master multiplier ×1.25 — ${why} adds ${extra}`);
+    masters.push(`${name(s)}: ${why}`);
+  };
+  if (homeMaster && !awayMaster) boostMaster("home", homeMaster);
+  if (awayMaster && !homeMaster) boostMaster("away", awayMaster);
+  if (venueMaster.length) boostMaster("home", venueMaster.join("; "));
+
+  let home = total("home"), away = total("away");
+  const tiedBeforeColor = home === away;
+  const cycleOf = (founded?: [number, number, number]) => {
+    if (!founded) return [] as number[];
+    const pd = personalDayFor(founded, inp.year, inp.month, inp.day);
+    const py = calcPersonalYear(founded[1], founded[2], inp.month, inp.day, inp.year);
+    return [pd.reduced, pd.compound, py.reduced];
+  };
+  const colorCycleOf = (team: VoteTeam) => {
+    const values = cycleOf(team.founded);
+    const keyPlayer = team.people.find(person => /^(player|quarterback|pitcher|goalie|fighter|goalkeeper)$/i.test(person.role));
+    const birth = keyPlayer ? parseDob(keyPlayer.dob) : null;
+    if (birth) {
+      const cycles = sportsCycles(birth[1], birth[2], inp.year, inp.month, inp.day);
+      values.push(cycles.pd.reduced, cycles.pd.compound, cycles.py.reduced);
+    }
+    return values;
+  };
+  const jerseyOf = (t: VoteTeam) => {
+    const p = t.people.find(x => x.role === "pitcher" || x.role === "quarterback" || (candidateMethod && (x.role === "player" || x.role === "goalie")));
+    const d = p ? parseDob(p.dob) : null;
+    if (!p || !d) return undefined;
+    const pd = personalDayFor(d, inp.year, inp.month, inp.day);
+    const lucky = luckyNumber(d[0], d[1]);
+    return { name: p.name, numbers: [pd.reduced, pd.compound, lucky, reduceNum(lucky)] };
+  };
+  const stacked = colorStack({
+    homeColors: inp.home.colors, awayColors: inp.away.colors,
+    dayEnergies: [...new Set([ud.reduced, ud.compound, dom.reduced, dom.compound, inp.day])],
+    homeCycle: colorCycleOf(inp.home), awayCycle: colorCycleOf(inp.away),
+    homeJersey: jerseyOf(inp.home), awayJersey: jerseyOf(inp.away),
+    nineDay: noPlay || inp.day === 9,
+    relation: compareNumbers,
   });
-  const noPlay = false, margin = Math.round(Math.abs(home - away) * 100) / 100, positive = home + away;
-  const confidence = positive > 0 ? Math.min(95, Math.max(52, Math.round(50 + (margin / positive) * 45))) : 52;
-  return { entities, gameDayOfYear: 0, votes, home, away, pick, tiebreak, universalDay: ud, universalMonth: um, universalYear: uy, dayOfMonth: dom, yearSign, monthSign, noPlay, alerts: [], notes, missing, reads, steps, confidence, band: confidenceBand(confidence),
-    audit: { pickedVoteShare: positive ? Math.round(100*Math.max(home,away)/positive) : 50, margin, signalCount: votes.length, activeSignalCount: votes.filter(v=>v.weight>0).length,
-      agreeingCategories: steps.filter(s=>s.edge===pick).length, opposingCategories: steps.filter(s=>s.edge && s.edge!==pick).length, neutralCategories: steps.filter(s=>!s.edge).length, usedTiebreak: tiebreak,
-      coreDataCoverage: { available: entities.filter(e=>e.date).length, expected: entities.length }, missingInputs: [...new Set(missing)], duplicateEventGroups: [] },
-    flags: { colorHome: votes.filter(v=>v.side==="home" && v.layer==="Colors").reduce((n,v)=>n+v.weight,0), colorAway: votes.filter(v=>v.side==="away" && v.layer==="Colors").reduce((n,v)=>n+v.weight,0), wealth: null, userChart: "", volatility: null, masters: [], record9: [], stadium: [], hour: "", equalMasters: false },
-    decision: { margin, threshold: 3, hard: [], cautions: [OFFICIATING_UNCERTAINTY], volatility: [], bettor: [], powerColor: "", manifestation: null, eclipse: null, lunar: "" } };
+  const scoreBeforeColors = { home: total("home"), away: total("away") };
+  const colorCanSupport: Side | null = scoreBeforeColors.home === scoreBeforeColors.away
+    ? null
+    : scoreBeforeColors.home > scoreBeforeColors.away ? "home" : "away";
+  for (const p of stacked.points) {
+    const weight = colorCanSupport === p.side ? p.weight : 0;
+    add(p.side, weight, "Colors", weight > 0 ? p.reason : `${p.reason} — shown as support only; colors cannot decide the pick`);
+  }
+  if (stacked.volatility) { alerts.push(stacked.volatility); volatility.push(stacked.volatility); }
+  const nineDay = noPlay || inp.day === 9;
+  const record9: string[] = [];
+  if (nineDay) {
+    for (const [s, t] of teams) {
+      const roots: string[] = [];
+      if (recordVibration(t.record) === 9) roots.push(`record ${t.record}`);
+      const splitLabel = s === "home" ? "home split" : "road split";
+      if (t.split && recordVibration(t.split) === 9) roots.push(`${splitLabel} ${t.split}`);
+      const pct = winPct(t.record);
+      const pctRoot = pct == null ? null : reduceNum(Math.round(pct * 100));
+      if (pctRoot === 9) roots.push(`win% root 9`);
+      if (!roots.length) continue;
+      const line = `${t.name} ${roots.join(", ")} vibrates at 9 on a 9-day — penalty`;
+      record9.push(line);
+      add(other(s), 0.35, "Records", line);
+    }
+  }
+  const injuryCaution = sevenEnergyInjuryCaution({
+    universalDay: ud.reduced,
+    calendarDay: dom.reduced,
+    homeOuts: inp.home.outs,
+    awayOuts: inp.away.outs,
+  });
+  if (injuryCaution) {
+    const teamWithMoreOuts = injuryCaution.side === "away" ? inp.home : inp.away;
+    const fewerOuts = injuryCaution.side === "away" ? inp.away : inp.home;
+    add(
+      injuryCaution.side,
+      injuryCaution.weight,
+      "Records",
+      `7-energy injury/isolation caution: ${teamWithMoreOuts.name} has more listed absences than ${fewerOuts.name}; soft signal only`,
+    );
+  }
+  if ((ud.reduced === 1 || inp.day === 17) && hc && ac && hc !== ac) {
+    const gapNow = Math.abs(total("home") - total("away"));
+    if (gapNow > 0 && gapNow < 3) {
+      const s: Side = hc > ac ? "home" : "away";
+      add(s, 0.25, "Game-day energy", `Close stack on a ${inp.day === 17 ? "17th" : "1-day"} — slight favorite and over lean to ${name(s)}`);
+      notes.push("1-day / 17th with a close stack: slight favorite moneyline and a lean to the over.");
+    }
+  }
+  if (learningActive()) {
+    const rated = teamRatingVote(inp, add);
+    const hp = winPct(inp.home.record), ap = winPct(inp.away.record);
+    const played = (r?: string) => { const m = r?.match(/(\d+)-(\d+)/); return m ? +m[1] + +m[2] : 0; };
+    if (hp != null && ap != null && hp !== ap && played(inp.home.record) >= 8 && played(inp.away.record) >= 8) {
+      const gap = Math.abs(hp - ap);
+      const band = gap >= 0.5 ? 50 : gap >= 0.4 ? 40 : gap >= 0.3 ? 30 : gap >= 0.15 ? 15 : 0;
+      if (band) {
+        const s: Side = hp > ap ? "home" : "away";
+        const better = s === "home" ? inp.home : inp.away;
+        const worse = s === "home" ? inp.away : inp.home;
+        add(s, 1, "Records", `Better record gap ${band} — ${better.name} ${better.record} over ${worse.name} ${worse.record}`);
+      }
+      const s: Side = hp > ap ? "home" : "away";
+      const better = s === "home" ? inp.home : inp.away;
+      const worse = s === "home" ? inp.away : inp.home;
+      add(s, Math.abs(hp - ap), "Records", `Record margin — ${better.name} ${better.record} over ${worse.name} ${worse.record}`);
+    } else if (!rated && hp != null && ap != null && hp !== ap && played(inp.home.record) >= 2 && played(inp.away.record) >= 2) {
+      const gap = Math.abs(hp - ap);
+      const band = gap >= 0.5 ? 50 : gap >= 0.4 ? 40 : gap >= 0.3 ? 30 : gap >= 0.15 ? 15 : 0;
+      if (band) {
+        const s: Side = hp > ap ? "home" : "away";
+        const better = s === "home" ? inp.home : inp.away;
+        const worse = s === "home" ? inp.away : inp.home;
+        add(s, 1, "Records", `Better record gap ${band} — ${better.name} ${better.record} over ${worse.name} ${worse.record}`);
+      }
+    }
+    if (!inp.individual) add("home", rated ? 0 : 1, "Records", "Home field");
+    const bandOf = (gap: number) => gap >= 0.5 ? 50 : gap >= 0.4 ? 40 : gap >= 0.3 ? 30 : gap >= 0.15 ? 15 : 0;
+    const leanLine = (homeRec: string | undefined, awayRec: string | undefined, min: number, label: string, weights: Record<number, number>) => {
+      const hpct = winPct(homeRec), apct = winPct(awayRec);
+      if (hpct == null || apct == null || hpct === apct || played(homeRec) < min || played(awayRec) < min) return;
+      const formBand = bandOf(Math.abs(hpct - apct));
+      if (!formBand) return;
+      const s: Side = hpct > apct ? "home" : "away";
+      const better = s === "home" ? inp.home : inp.away;
+      const worse = s === "home" ? inp.away : inp.home;
+      add(s, weights[formBand], "Records", `${label} ${formBand} — ${better.name} ${s === "home" ? homeRec : awayRec} over ${worse.name} ${s === "home" ? awayRec : homeRec}`);
+    };
+    leanLine(inp.home.form, inp.away.form, 4, "Recent form gap", { 50: 1.5, 40: 1.2, 30: 0.9, 15: 0.4 });
+    leanLine(inp.home.splitHome, inp.away.splitRoad, 5, "Home and road gap", { 50: 1.2, 40: 0.9, 30: 0.6, 15: 0.3 });
+    if (inp.home.rest != null && inp.away.rest != null) {
+      const homeTired = inp.home.rest <= 1, awayTired = inp.away.rest <= 1;
+      if (homeTired !== awayTired) {
+        const tired = homeTired ? inp.home.name : inp.away.name;
+        add(homeTired ? "away" : "home", 0.4, "Records", `Back to back — ${tired} played yesterday, the other side is rested`);
+      }
+    }
+    if (inp.home.outs != null && inp.away.outs != null && inp.home.outs !== inp.away.outs) {
+      const homeHurt = inp.home.outs > inp.away.outs;
+      const hurt = homeHurt ? inp.home : inp.away;
+      add(homeHurt ? "away" : "home", 0.35, "Records", `Injury count — ${hurt.name} has more players out (${Math.max(inp.home.outs, inp.away.outs)} to ${Math.min(inp.home.outs, inp.away.outs)})`);
+    }
+    if (inp.home.h2hWins != null && inp.away.h2hWins != null && inp.home.h2hWins + inp.away.h2hWins >= 2 && inp.home.h2hWins !== inp.away.h2hWins) {
+      const s: Side = inp.home.h2hWins > inp.away.h2hWins ? "home" : "away";
+      add(s, 0.35, "Records", `Head to head gap — ${(s === "home" ? inp.home : inp.away).name} leads the season series ${Math.max(inp.home.h2hWins, inp.away.h2hWins)}-${Math.min(inp.home.h2hWins, inp.away.h2hWins)}`);
+    }
+  }
+  const master = learningActive() ? masterRuleVotes({ ...inp, candidateMethod }) : { votes: [] };
+  if(learningActive()) for(const [side,team] of teams) {
+    const vibrations=recordVibrations({record:team.record,streak:team.streak,home:team.splitHome,away:team.splitRoad});
+    const polarity=(n:number)=>{const relation=compareNumbers(n,ud.reduced);return ["same","friend","soulmate"].includes(relation) ? 1 : ["enemy","worst"].includes(relation) ? -1 : 0;};
+    const edge=vibrations.length ? vibrations.reduce((sum,row)=>sum+polarity(row.root),0)/vibrations.length : 0;
+    if(edge) add(edge>0 ? side : other(side),Math.abs(edge)*0.15,"Records",`${team.name} all-record vibration ${edge>0 ? "alignment" : "friction"} with Universal Day ${ud.reduced}; wins, losses, totals, streak and available splits checked equally`);
+  }
+  votes.push(...master.votes);
+  if (learningActive() && inp.codeMode !== "backup") {
+    for (const signal of learnedScreenshotVotes(inp)) {
+      add(signal.side, signal.weight, signal.layer, signal.reason, signal.signalId);
+    }
+  }
+  for (const v of votes) {
+    const baseWeight = v.baseWeight ?? v.weight;
+    const isRaw = inp.weightMode === "raw";
+    const canCalibrate = learningActive() && !isRaw;
+    const calibrated = canCalibrate
+      ? calibratedWeightDetails(inp.league, v, inp.codeMode ?? "learned", inp.weightProfileOverride)
+      : { multiplier: 1, source: isRaw ? "raw" as const : "unscaled" as const };
+    v.baseWeight = baseWeight;
+    v.weightMultiplier = calibrated.multiplier;
+    v.weightSource = calibrated.source;
+    v.signalId ??= `${v.layer}/${ruleId(v.reason)}`;
+    v.eventKey ??= `${v.side}:${v.reason.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()}`;
+    v.weight = baseWeight * calibrated.multiplier;
+    v.appliedWeight = v.weight;
+  }
+  const ratingVote = votes.find(v => ruleId(v.reason) === "team-rating");
+  const favName = ratingVote ? (ratingVote.side === "home" ? inp.home.name : inp.away.name) : "";
+  const dogName = ratingVote ? (ratingVote.side === "home" ? inp.away.name : inp.home.name) : "";
+  const dogSide: Side = ratingVote?.side === "home" ? "away" : "home";
+  const dropRating = !!(ratingVote && inp.league === "NBA"
+    && votes.some(v => v.reason.startsWith(favName) && /enemy of the/.test(v.reason))
+    && votes.some(v => v.reason.startsWith(dogName) && /friendly with the|matches the/.test(v.reason))
+    && winPct(inp.home.record) != null && winPct(inp.away.record) != null
+    && (dogSide === "away" ? (winPct(inp.away.record) as number) > (winPct(inp.home.record) as number) : (winPct(inp.home.record) as number) > (winPct(inp.away.record) as number))
+    && Math.abs((winPct(inp.home.record) as number) - (winPct(inp.away.record) as number)) >= 0.05);
+  if (dropRating && ratingVote) {
+    ratingVote.weight = 0;
+    ratingVote.appliedWeight = 0;
+  }
+  const numerologyGuard = inp.weightMode === "raw"
+    ? null
+    : capAstrologyAgainstNumerology(votes, inp.codeMode ?? "learned");
+  if (numerologyGuard) {
+    notes.push(`Numerology-first balance: opposing astrology signals were limited because numerology favors ${name(numerologyGuard.side)}.`);
+  }
+  // A frequency lock is numerology-first: stats/environment cannot cap it.
+  const frequencyLock = votes.some(vote => vote.reason.startsWith("Frequency lock") && vote.weight > 0);
+  const numerologyFirst = inp.numerologyFirst ?? NUMEROLOGY_FIRST;
+  const environmentGuard = inp.weightMode === "raw" || frequencyLock || (numerologyFirst && (inp.codeMode ?? "learned") === "learned")
+    ? null
+    : capEsotericAgainstEnvironment(votes, inp.codeMode ?? "learned");
+  if (environmentGuard) {
+    notes.push(`Environment-first balance: conflicting astrology/numerology signals were limited because game-context signals favor ${name(environmentGuard.side)}.`);
+  }
+  const colorGuard = inp.weightMode === "raw" || (inp.codeMode ?? "learned") === "backup"
+    ? null
+    : capColorSupportBelowPrimarySignals(votes);
+  if (colorGuard?.side === null) {
+    notes.push("Color support was withheld on a non-color tie so color alone cannot decide the side.");
+  } else if (colorGuard) {
+    notes.push(`Color support was capped below the stronger non-color signals favoring ${name(colorGuard.side)}.`);
+  }
+  const gematriaVotes = votes.filter(vote => vote.signalId === "Number pairs/learned-screenshot-gematria");
+  if (gematriaVotes.length && inp.weightMode !== "raw" && (inp.codeMode ?? "learned") === "learned") {
+    const nonGematriaHome = votes.filter(vote => vote.side === "home" && vote.signalId !== "Number pairs/learned-screenshot-gematria")
+      .reduce((sum, vote) => sum + vote.weight, 0);
+    const nonGematriaAway = votes.filter(vote => vote.side === "away" && vote.signalId !== "Number pairs/learned-screenshot-gematria")
+      .reduce((sum, vote) => sum + vote.weight, 0);
+    const mainMargin = Math.abs(nonGematriaHome - nonGematriaAway);
+    if (mainMargin >= 3) {
+      for (const vote of gematriaVotes) {
+        vote.weight = 0;
+        vote.appliedWeight = 0;
+        vote.reason += ` — held as lowest-priority support because the primary margin is ${mainMargin.toFixed(2)}`;
+      }
+      notes.push(`Gematria was held as the lowest-priority signal because the non-gematria margin (${mainMargin.toFixed(2)}) reached the 3-point decision threshold.`);
+    }
+  }
+  // Numerology/astrology sweep: when every leaning non-stat layer agrees on one
+  // side (and at least two lean), records alone may not flip the pick.
+  if (inp.weightMode !== "raw" && (inp.codeMode ?? "learned") === "learned" && (inp.spiritualSweep ?? SPIRITUAL_SWEEP)) {
+    const lean = (step: Step) => votes.filter(v => v.layer === step).reduce((n, v) => n + (v.side === "home" ? v.weight : -v.weight), 0);
+    const leans = STEP_ORDER.filter(st => st !== "Records" && st !== "Colors").map(lean).filter(n => Math.abs(n) > 1e-9);
+    const side: Side | null = leans.length >= 2 && leans.every(n => n > 0) ? "home" : leans.length >= 2 && leans.every(n => n < 0) ? "away" : null;
+    if (side && total(side) <= total(other(side))) {
+      for (const v of votes) if (v.layer === "Records" && v.side !== side) { v.weight = 0; v.appliedWeight = 0; }
+      notes.push(`Numerology & astrology sweep: every leaning code layer favors ${name(side)}, so records alone cannot flip it.`);
+    }
+  }
+  home = total("home"); away = total("away");
+  let tiebreak = false;
+  let tiePick: Side | null = null;
+  if (home === away) {
+    tiebreak = true;
+    const h = winPct(inp.home.record), a = winPct(inp.away.record);
+    const hasRecordEdge = h != null && a != null && h !== a;
+    const s: Side = hasRecordEdge
+      ? (h > a ? "home" : "away")
+      : inp.individual
+        ? (inp.home.name.localeCompare(inp.away.name, undefined, { sensitivity: "base" }) <= 0 ? "home" : "away")
+        : "home";
+    tiePick = s;
+    const reason = hasRecordEdge
+      ? `Tiebreaker: better record (${s === "home" ? inp.home.record : inp.away.record})`
+      : inp.individual
+        ? "Tiebreaker: neutral fighter ordering"
+        : "Tiebreaker: home field";
+    add(s, inp.individual && !hasRecordEdge ? 0 : 0.1, "Records", reason);
+    home = total("home"); away = total("away");
+  } else if (tiedBeforeColor) tiebreak = true;
+  const pick: Side = home > away ? "home" : away > home ? "away" : inp.individual && tiePick ? tiePick : "home";
+  const noEdge: Record<Step, string> = {
+    "Team core": !reads.home.lp || !reads.away.lp ? `${inp.individual ? "Birth" : "Founding"} date missing for one side` : `Equal core signatures (${fmt(reads.home.lp)} vs ${fmt(reads.away.lp)})`,
+    "Game-day energy": hh || ah ? `Both sides touch today's ${dayLabel} equally` : `Neither side touches today's ${dayLabel}`,
+    "Number pairs": `No enemy or friend pair with the ${ud.reduced} day`,
+    "Chinese zodiac": hs && as && hs === as ? `Both are ${hs} — a wash` : `No enemy year or trine with the ${yearSign} year / ${monthSign} month`,
+    "Stars & venue": missing.some(m => /birth|starters/.test(m)) ? "No matches — some birth dates not available yet" : "No player or venue matches today",
+    "Colors": "No color edge — primaries missing, neutral, or capped even",
+    "Records": nineDay ? "Neither record vibrates at 9" : "Not a 9-day — record vibration stays quiet. Win percentage only breaks a tie.",
+  };
+  const steps: StepRow[] = STEP_ORDER.map(st => {
+    const vs = votes.filter(x => x.layer === st);
+    const w = { home: 0, away: 0 }; vs.forEach(x => (w[x.side] += x.weight));
+    const edge: Side | null = w.home === w.away ? null : w.home > w.away ? "home" : "away";
+    return { step: st, label: STEP_LABELS[st], edge, reason: vs.length ? vs.map(x => `${name(x.side)}: ${x.reason}`).join(" · ") : noEdge[st] };
+  });
+  const coreMissing = new Set(missing.filter(m => /date/.test(m))).size;
+  const confidence = computeConfidence({
+    winner: pick === "home" ? home : away, loser: pick === "home" ? away : home,
+    noPlay, alerts: alerts.filter(a => !a.startsWith("9 Universal") && !a.startsWith("Championship alert:")).length, missing: coreMissing,
+    tiebreakOnly: tiebreak,
+  });
+  const colorHome = +stacked.points.filter(p => p.side === "home").reduce((a, p) => a + p.weight, 0).toFixed(2);
+  const colorAway = +stacked.points.filter(p => p.side === "away").reduce((a, p) => a + p.weight, 0).toFixed(2);
+  const stadium = notes.filter(n => /opened /.test(n) && /chart/.test(n));
+  const equalMasters = !!(homeMaster && awayMaster);
+  const margin = +Math.abs(home - away).toFixed(2);
+  const hard: string[] = [];
+  if (noPlay) hard.push("9 Universal Day — high volatility.");
+  if (equalMasters) hard.push("Both sides hold a master number — boost is a wash.");
+  if (userHourEnemy) hard.push("Your personal hour clashes with the game window.");
+  const cautions = [
+    "Opening line, closing line, and public % are not in this feed, so they are not scored.",
+    "Whale/top-trader positions, jersey-change history and player-versus-opponent handedness are not supplied; those data-dependent observations are not inferred.",
+    ...bettor.filter(b => /enemy/.test(b)),
+  ];
+  const flags: VoteFlags = {
+    colorHome, colorAway, wealth, userChart, volatility: stacked.volatility ?? volatility.find(v => /9-cycle|flips/.test(v)) ?? null, masters, record9, stadium,
+    hour: hourLines.filter(h => !/not on the card|reliever/.test(h)).join(" · ") || "Closing hour weight is 0.40, against 0.15 at the start and 0.15 mid-game.",
+    equalMasters,
+  };
+  const decision: VoteDecision = {
+    margin, threshold: 3, hard, cautions, volatility, bettor, powerColor, manifestation, eclipse,
+    lunar: `Moon ${moon}, ${moonIllum}% lit. ${moonInfo.bias} — ${moonInfo.biasNote}`,
+  };
+  const categoryEdges = steps.filter(step => step.edge != null);
+  const agreeingCategories = categoryEdges.filter(step => step.edge === pick).length;
+  const opposingCategories = categoryEdges.filter(step => step.edge !== pick).length;
+  const eventGroups = new Map<string, Set<string>>();
+  for (const vote of votes) {
+    const eventKey = vote.eventKey;
+    const signalId = vote.signalId;
+    if (!eventKey || !signalId) continue;
+    const signals = eventGroups.get(eventKey) ?? new Set<string>();
+    signals.add(signalId);
+    eventGroups.set(eventKey, signals);
+  }
+  const duplicateEventGroups = [...eventGroups.entries()]
+    .filter(([, signals]) => signals.size > 1)
+    .map(([eventKey, signals]) => ({ eventKey, signals: [...signals].sort() }));
+  const positiveTotal = Math.max(0, home) + Math.max(0, away);
+  const pickedTotal = pick === "home" ? Math.max(0, home) : Math.max(0, away);
+  const coreData = [
+    !!inp.home.founded, !!inp.away.founded,
+    !!inp.home.record, !!inp.away.record,
+    !!inp.home.colors?.length, !!inp.away.colors?.length,
+    !!inp.stadiumOpened, !!inp.cityFounded,
+  ];
+  const audit: VoteAudit = {
+    pickedVoteShare: positiveTotal ? Math.round(100 * pickedTotal / positiveTotal) : 50,
+    margin: +Math.abs(home - away).toFixed(2),
+    signalCount: votes.length,
+    activeSignalCount: votes.filter(vote => Math.abs(vote.weight) > 0).length,
+    agreeingCategories,
+    opposingCategories,
+    neutralCategories: STEP_ORDER.length - categoryEdges.length,
+    usedTiebreak: tiebreak,
+    coreDataCoverage: { available: coreData.filter(Boolean).length, expected: coreData.length },
+    missingInputs: [...new Set(missing)],
+    duplicateEventGroups,
+  };
+  return { entities, gameDayOfYear: dayOfYear(inp.year, inp.month, inp.day), votes, home, away, pick, tiebreak, universalDay: ud, dayOfMonth: dom, yearSign, monthSign, noPlay, alerts, notes, missing, reads, steps, confidence, band: confidenceBand(confidence), audit, flags, decision };
 }
