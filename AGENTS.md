@@ -42,6 +42,7 @@ use the editor.
 - src/lib/nfl-season-2026.json holds exact app-captured NFL inputs with the user's own picks as labels; retain the labels independently of the scorer. Why: the user's picks are the ground truth for NFL reading.
 
 ## Category and research architecture
+- Persist the sports desk in IndexedDB with serialized writes and migrate its legacy localStorage key only after a committed save; guard the fallback and report save failures. Why: growing snapshots must not exceed localStorage quota or erase prior saves.
 - Keep Chart category panels in the imported chart page and date-cycle content in its own route; legacy chart URLs remain available so saved links do not break.
 - Sports dates remain ISO internally; use the shared US date conversion and input components at presentation boundaries so date parsing and scoring stay timezone-independent.
 - Missing sports facts are researched through an authenticated server function, cached per user in Cloud with RLS, and applied only after explicit user verification to empty fields before manual overrides so human corrections always win.

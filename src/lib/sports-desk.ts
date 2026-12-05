@@ -2,6 +2,7 @@ import type { ESPNGame, OddsBlock } from "./espn";
 import { compatStrength, decodeDate, westernSign } from "./sports-decode";
 import { learnedNumberRelation, type EntityProfile, type VoteResult } from "./vote-decode";
 import ratings from "./team-ratings.json";
+import { readDeskStorage, writeDeskStorage } from "./desk-storage";
 
 export const SPORTS_FACTORS = [
   { key: "form", label: "Recent record" },
@@ -103,7 +104,6 @@ export type DeskState = {
   calls: DeskSnapshot[];
 };
 
-const KEY = "sauce-desk-v1";
 const ENGINE = 34;
 
 const NFL_WEIGHTS = {
@@ -132,10 +132,10 @@ export function emptyDesk(): DeskState {
   };
 }
 
-export function loadDesk(): DeskState {
+export async function loadDesk(): Promise<DeskState> {
   if (typeof window === "undefined") return emptyDesk();
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = await readDeskStorage();
     if (!raw) return emptyDesk();
     const parsed = JSON.parse(raw) as DeskState;
     if (!parsed?.baseline?.weights || !parsed?.candidate?.weights || !Array.isArray(parsed.calls)) return emptyDesk();
@@ -150,8 +150,12 @@ export function loadDesk(): DeskState {
   }
 }
 
-export function saveDesk(state: DeskState) {
-  localStorage.setItem(KEY, JSON.stringify(state));
+export async function saveDesk(state: DeskState): Promise<boolean> {
+  try {
+    return await writeDeskStorage(JSON.stringify(state));
+  } catch {
+    return false;
+  }
 }
 
 export function sameWeights(a: Weights, b: Weights) {

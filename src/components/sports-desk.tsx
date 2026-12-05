@@ -105,6 +105,7 @@ function Desk() {
   const favoritesOnly = params.get("favorites") === "1";
   const [desk, setDesk] = useState<DeskState>(emptyDesk);
   const [ready, setReady] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [games, setGames] = useState<ESPNGame[]>([]);
   const [outs, setOuts] = useState<Record<string, string[]>>({});
   const [injuryFeed, setInjuryFeed] = useState(false);
@@ -115,11 +116,21 @@ function Desk() {
   const catalog = useSportsCatalog();
 
   useEffect(() => {
-    setDesk(loadDesk());
-    setReady(true);
+    let cancelled = false;
+    void loadDesk().then((saved) => {
+      if (cancelled) return;
+      setDesk(saved);
+      setReady(true);
+    });
+    return () => { cancelled = true; };
   }, []);
   useEffect(() => {
-    if (ready) saveDesk(desk);
+    if (!ready) return;
+    let cancelled = false;
+    void saveDesk(desk).then((saved) => {
+      if (!cancelled) setSaveFailed(!saved);
+    });
+    return () => { cancelled = true; };
   }, [desk, ready]);
 
   useEffect(() => {
@@ -223,6 +234,12 @@ function Desk() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5">
+      {saveFailed && (
+        <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          Browser storage is unavailable. New desk changes remain open here but won’t survive a reload; previous saves are untouched.
+        </p>
+      )}
       <header className="space-y-3 border-b border-border pb-5">
         <p className="text-xs font-bold uppercase tracking-wide text-primary">{date === today ? "Tonight" : "Slate"}</p>
         <h1 className="font-display text-3xl font-bold text-foreground sm:text-4xl">{date === today ? "Tonight's board" : "The board"}</h1>
