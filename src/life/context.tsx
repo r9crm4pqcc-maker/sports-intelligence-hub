@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { DEFAULT_PROFILE, type BirthProfile } from "@/lib/life-studio";
+import { DEFAULT_PROFILE, type BirthProfile } from "@/lib/life-profile";
 
 const PROFILE_KEY = "life-profile-v1";
 const FAMILY_KEY = "life-family-v1";

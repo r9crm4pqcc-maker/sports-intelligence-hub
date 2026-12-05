@@ -32,7 +32,6 @@ import { bestSystemPlay } from "@/lib/sports-market";
 import { BEST_SYSTEM_PLAY_UPDATED_EVENT, captureBestSystemPlay, findSavedBestSystemPlay, readBestSystemPlayArchive, settleBestSystemPlayGames } from "@/lib/sports-market-forward";
 import { keyPersonRoleForLeague, preferredKeyPlayerForTeam } from "@/lib/sports-method-candidate";
 import { centralDateParts, pregameGameForReplay } from "@/lib/sports-pregame-record";
-import { MonteCarloPanel } from "@/components/monte-carlo-panel";
 
 const cap = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 const autoMatchupCache = new Map<string, AutoMatchup>();
@@ -917,7 +916,6 @@ const GameCard = memo(function GameCard({ game, year, month, day, idx, league, l
             </p>
           </div>
         )}
-        <MonteCarloPanel vote={v} homeTeam={game.homeTeam} awayTeam={game.awayTeam} />
         <button type="button" onClick={() => setOpenDecode((v) => !v)} className="mt-3 w-full rounded-lg py-2 text-[11px] font-bold tracking-[0.12em]" style={{ background: "hsl(var(--muted))", color: "hsl(var(--foreground))", border: "1px solid hsl(var(--border))" }}>
           {openDecode ? "HIDE FULL DECODE" : "SHOW FULL DECODE"}
         </button>
@@ -1529,25 +1527,21 @@ export default function SportsPredictionPage() {
     const query = params.toString();
     setLocation(query ? `${routePath}?${query}` : routePath);
   };
-  const updateRoute = (updates: { date?: string; sport?: string | null; league?: string | null }) => {
+  const updateRoute = (updates: { date?: string; sport?: string | null; league?: string | null; view?: "games" | "props" | null }) => {
     const params = new URLSearchParams(window.location.search);
-    for (const key of ["date", "sport", "league"] as const) {
+    for (const key of ["date", "sport", "league", "view"] as const) {
       if (!(key in updates)) continue;
       const value = updates[key];
-      if (value) params.set(key, value);
+      if (value && value !== "games") params.set(key, value);
       else params.delete(key);
     }
     navigateWithParams(params);
   };
-  const chooseSport = (sport: string) => {
-    const params = new URLSearchParams({ date: selectedDate, sport });
-    navigateWithParams(params);
-  };
+  const chooseSport = (sport: string) => updateRoute({ date: selectedDate, sport, league: null });
   const chooseLeague = (nextLeague: string) => {
-    const params = new URLSearchParams({ date: selectedDate, sport: activeSport ?? sportForLeague(nextLeague) ?? "", league: nextLeague });
-    navigateWithParams(params);
+    updateRoute({ date: selectedDate, sport: activeSport ?? sportForLeague(nextLeague) ?? "", league: nextLeague });
   };
-  const showSportPicker = () => navigateWithParams(new URLSearchParams({ date: selectedDate }));
+  const showSportPicker = () => updateRoute({ sport: null, league: null });
   const pickerEntries: SportPickerEntry[] = SPORT_PICKER_GROUPS.map((group) => {
     const count = group.leagues.reduce((total, item) => total + (leagueCounts[item] ?? 0), 0);
     const failedCount = group.leagues.filter((item) => failedFeeds.includes(item)).length;
@@ -1585,22 +1579,22 @@ export default function SportsPredictionPage() {
       <SportsPageHeader
         eyebrow="Sports AI"
         title={`${activeSportGroup.label} · Game Day`}
-        description="Open a matchup to see this sport’s pick and full decode."
+        description="Game picks from the order-only decode."
       />
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
         <button
           type="button"
           onClick={showSportPicker}
-          className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-muted px-3 text-[11px] font-semibold text-muted-foreground transition hover:border-primary/60 hover:text-foreground"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-muted-foreground transition hover:border-primary/60 hover:text-foreground"
           data-testid="button-back-to-sports"
         >
           <ArrowLeft size={13} aria-hidden="true" />
           All sports
         </button>
-        <div className="flex rounded-xl overflow-hidden" style={{ border: "1px solid hsl(var(--border))" }}>
+        <div className="flex overflow-hidden rounded-xl border border-border">
           {(["learned", "backup"] as const).map((m) => (
             <button key={m} onClick={() => { setSportsMode(m); setCode(m); }}
-              className="px-3 py-2 text-[11px] tracking-wide"
+              className="min-h-11 px-3 text-xs tracking-wide"
               style={code === m
                 ? { background: YELLOW, color: "hsl(var(--primary-foreground))", fontWeight: 800 }
                 : { background: "hsl(var(--background))", color: YELLOW, fontWeight: 600 }}>
@@ -1608,9 +1602,19 @@ export default function SportsPredictionPage() {
             </button>
           ))}
         </div>
-        <p className="text-[11px] text-muted-foreground" data-testid="active-league-slate-count">
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <label htmlFor="sports-game-date" className="text-xs font-semibold text-muted-foreground">
+          Game date
+          <input id="sports-game-date" type="date" value={selectedDate} onChange={(event) => updateRoute({ date: event.target.value })}
+            className="mt-1 block h-11 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground outline-none [color-scheme:dark] focus:border-primary/60" />
+        </label>
+        <p className="text-xs text-muted-foreground" data-testid="active-league-slate-count">
           {month}/{day}/{year} · {leagueInfo.label} · {leagueCounts[league] ?? 0} games
         </p>
+        <button aria-label="Refresh games" onClick={refreshSlate} className="grid h-11 w-11 place-items-center rounded-lg border border-border text-muted-foreground">
+          <RefreshCw size={14} className={slateLoading ? "animate-spin" : ""} />
+        </button>
       </div>
 
       {code === "backup" && (
@@ -1637,17 +1641,6 @@ export default function SportsPredictionPage() {
           </p>
         </div>
       )}
-
-      <div className="flex flex-wrap items-end gap-3">
-        <label htmlFor="sports-game-date" className="text-[10px] font-semibold text-muted-foreground">
-          Game date
-          <input id="sports-game-date" type="date" value={selectedDate} onChange={(event) => updateRoute({ date: event.target.value })}
-            className="mt-1 block h-10 rounded-lg border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none [color-scheme:dark] focus:border-primary/60" />
-        </label>
-        <button aria-label="Refresh games" onClick={refreshSlate} className="mb-0.5 p-2 rounded-lg text-muted-foreground" style={{ border: "1px solid hsl(var(--border))" }}>
-          <RefreshCw size={14} className={slateLoading ? "animate-spin" : ""} />
-        </button>
-      </div>
 
       {activeSportGroup.leagues.length > 1 && (
         <section className="rounded-xl border border-border bg-background p-3" aria-label={`${activeSportGroup.label} competitions`}>

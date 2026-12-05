@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useOverrides, setOverride, clearOverride, entityKey } from "@/lib/date-overrides";
-import { readEntity, gameEnergies, show, monthName, sideScore, type CycleRead, type Tri } from "@/lib/full-decode";
+import { readEntity, gameEnergies, show, monthName, sideScore, gematriaOf, gematriaRiddles, gematriaTargets, dayOfYearInfo, type CycleRead, type Tri } from "@/lib/full-decode";
 import { findSportsCatalogRecord } from "@/lib/sports-catalog";
 import { learningActive } from "@/lib/sports-learning";
 import { recordVibrations } from "@/lib/sports-record-vibrations";
@@ -28,12 +28,11 @@ export function decodeEntityLines(e: DecodeEntity, r: CycleRead | null): string[
   out.push(`${e.kind === "player" ? "Born" : "Founding Date"}: ${value(r=>fmtDate(r.date))}`);
   out.push(`Life Path: ${value(r=>show(r.lp))}`, `Secondary Energy: ${value(r=>show(r.secondary))}`,
     `Personal Year: ${value(r=>show(r.py))}`, `Personal Month: ${value(r=>show(r.pm))}`,
+    `Personal Day: ${value(r=>show(r.pd))}`,
+    `Personal Week: ${value(r=>show(r.pw))}`,
+    `Personal Hour: ${value(r => r.hourKnown ? `${r.ph[0]} → ${r.ph[1]} → ${r.ph[2]}` : "not available — venue kickoff hour required")}`,
     `Chinese Year: ${value(r=>r.yearP)}`, `Chinese Month: ${value(r=>r.monthP)}`,
     `Lucky Number: ${value(r=>r.lucky)}`);
-  const nameRead = sportsNameReading(e.name);
-  for (const [label, n] of [["First Letter", nameRead.firstLetter], ["First Vowel", nameRead.firstVowel]] as const) {
-    out.push(`${label}: ${n ? `${n.letter} · ${show(n)} · seasoning only` : "not available"}`);
-  }
   if (e.kind === "player") out.push(`Jersey Number: ${e.jersey ?? (/owner|coach|manager|staff/.test(e.role || "") ? "not applicable" : "not available from verified roster")}`);
   if (e.kind === "team") {
     out.push(`Team Colors: ${e.colors?.map(color=>`${color} (${learnedColorLabel(color)})`).join(", ") || "not available"}`,
@@ -68,7 +67,26 @@ export function FullDecode({ title, data, homeName, awayName, verdict, editable 
   const gameLines = [`Universal Day: ${show(ge.lp)}`, `Secondary Energy: ${show(ge.secondary)}`,
     `Universal Month: ${show(ge.universalMonth)}`, `Universal Year: ${show(ge.universalYear)}`,
     `Chinese Year: ${ge.yearP}`, `Chinese Month: ${ge.monthP}`,
-    SPORTS_DAY_MOOD[ge.lp.reduced] ?? "Mixed energy", OFFICIATING_UNCERTAINTY];
+    `Lunar Cycle: ${ge.moon.label || "not calculated"}`];
+
+  // Gematria riddle targets (day of year + common endpoints)
+  const gameTri = reads[0]?.r?.gameDate;
+  const targets = gameTri
+    ? gematriaTargets(gameTri[0], gameTri[1], gameTri[2], reads.map(x => ({ name: x.e.name, record: x.e.record })))
+    : [];
+  const doyInfo = gameTri ? dayOfYearInfo(gameTri[0], gameTri[1], gameTri[2]) : null;
+  if (doyInfo) {
+    gameLines.push(`Day of year: ${doyInfo.doy}`, `Days remaining: ${doyInfo.remaining}`);
+  }
+  const riddleHits: string[] = [];
+  for (const x of reads) {
+    if (x.e.kind !== "team" && x.e.kind !== "player" && x.e.kind !== "city" && x.e.kind !== "stadium") continue;
+    const hits = gematriaRiddles(x.e.name, targets);
+    for (const h of hits) {
+      riddleHits.push(`${x.e.name} = ${h.value} (${h.cipher}) matches ${h.why}`);
+    }
+  }
+  const gematriaLines = riddleHits.length ? ["Phase 2 · Gematria Riddles", ...riddleHits] : ["Phase 2 · Gematria Riddles", "No clean riddle matches on day-of-year or record endpoints."];
   const group = (k: DecodeEntity["kind"]) => reads.filter(x => x.e.kind === k);
   const sections: [string, typeof reads][] = [["PART 2 · THE TEAMS", group("team")], [`PART 3 · ${partThreeTitle || "KEY PLAYER, COACH & OWNER"}`, group("player")], ["PART 4 · THE CITY", group("city")], ["PART 5 · THE STADIUM", group("stadium")]];
   const selected=part==="all" ? sections : sections.filter((_,i)=>["team","player","city","stadium"][i]===part);
@@ -89,6 +107,7 @@ export function FullDecode({ title, data, homeName, awayName, verdict, editable 
       <div className="p-3 space-y-3 text-[11px]">
         {editing && editable && <DateEditor entities={reads.map(x => x.e)} />}
         {(part==="all" || part==="game") && <Block title="PART 1 · GAME ENERGIES" items={gameLines} />}
+        {(part==="all" || part==="game") && <Block title="PHASE 2 · GEMATRIA" items={gematriaLines} />}
         {selected.map(([t, xs]) => (
           <div key={t}>
             <p className="text-[10px] font-bold tracking-[0.16em] text-primary mb-1">{t}</p>
@@ -169,4 +188,15 @@ export function SavedEdits() {
       </div>}
     </div>
   );
+}
+
+export function gematriaLines(name: string): string[] {
+  const c = gematriaOf(name);
+  return [
+    `English Ordinal: ${c.ordinal}`,
+    `Full Reduction: ${c.fullReduction}`,
+    `Single Reduction: ${c.singleReduction}`,
+    `Reverse Ordinal: ${c.reverseOrdinal}`,
+    `Reverse Reduction: ${c.reverseReduction}`,
+  ];
 }

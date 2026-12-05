@@ -1,5 +1,4 @@
 // @ts-nocheck
-import { PROFILE } from "./profile";
 import {
   calcCompatibility, calcCoreNumbers, calcPersonalDay, calcPersonalMonth, calcPersonalYear,
   calcUniversalDay, calcUniversalMonth, calcUniversalYear, NUMBER_MEANINGS_FULL,
@@ -9,15 +8,12 @@ import { healingood, fmtMD } from "./healingood";
 import { colorsForDay } from "./colorology";
 import {
   SIGNS, chineseMonthSign, chineseSign, numberRelation, secretRelation, signRelation, MONTH_SPAN, type Sign,
-} from "./vote-decode";
+} from "./sign-core";
+import { DEFAULT_PROFILE } from "./life-profile";
+import type { BirthProfile } from "./life-profile";
 
-export { chineseMonthSign, signRelation, NUMBER_MEANINGS_FULL, fmtMD, SIGNS, MONTH_SPAN };
-export type { Sign };
-
-export interface BirthProfile {
-  firstName: string; middleName: string; lastName: string;
-  year: number; month: number; day: number; time: string; place: string;
-}
+export { chineseMonthSign, signRelation, NUMBER_MEANINGS_FULL, fmtMD, SIGNS, MONTH_SPAN, DEFAULT_PROFILE };
+export type { Sign, BirthProfile };
 export type Rel = "friend" | "neutral" | "enemy";
 export type ListKind = "soulmate" | "fatal" | "challenging" | "love" | "beneficial" | "wealth" | "twenty-eight" | "master";
 export type Goal = "money" | "launching" | "purchases" | "meetings" | "travel" | "love" | "tattoos" | "surgery" | "shoes" | "llc" | "contracts";
@@ -47,16 +43,6 @@ export interface DayRead {
   headline: string; reading: string; notes: string[];
 }
 
-export const DEFAULT_PROFILE = {
-	firstName: PROFILE.firstName,
-	middleName: PROFILE.middleName,
-	lastName: PROFILE.lastName,
-	year: PROFILE.birthYear,
-	month: PROFILE.birthMonth,
-	day: PROFILE.birthDay,
-	time: PROFILE.birthTime,
-	place: `${PROFILE.birthCity}, ${PROFILE.birthState}`
-};
 export const LIST_LABEL = {
 	soulmate: "Soulmate dates",
 	fatal: "Fatal attraction dates",

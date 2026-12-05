@@ -62,11 +62,17 @@ async function fetchRoster(league: string, game: ESPNGame, isHome: boolean, year
   const key = `${info.espnPath}:${teamId}:${year}`, previous = cache.get(key);
   const context = { opponentName: isHome ? game.awayTeam : game.homeTeam, opponentAbbr: isHome ? game.awayAbbr : game.homeAbbr, gameId: game.id, isHome };
   if (previous && previous.expires > Date.now()) return previous.athletes.map(p => ({ ...p, ...context }));
-  const url = `${SITE}/${info.espnPath}/teams/${teamId}/roster?season=${year}`;
-  const response = await espnFetch(url);
-  if (!response.ok) throw new Error("Roster provider unavailable");
-  const data = await response.json();
-  if (!Array.isArray(data.athletes)) throw new Error("Roster feed unavailable");
+  const urlWithSeason = `${SITE}/${info.espnPath}/teams/${teamId}/roster?season=${year}`;
+  let url = urlWithSeason;
+  let response = await espnFetch(url);
+  let data = response.ok ? await response.json() : null;
+  if (!response.ok || !Array.isArray(data?.athletes) || data.athletes.length === 0) {
+    url = `${SITE}/${info.espnPath}/teams/${teamId}/roster`;
+    response = await espnFetch(url);
+    if (!response.ok) throw new Error("Roster provider unavailable");
+    data = await response.json();
+  }
+  if (!Array.isArray(data?.athletes)) throw new Error("Roster feed unavailable");
   const athletes: RosterAthlete[] = data.athletes.flatMap((g: any) => g.items ?? [g]).filter((a: any) => a.displayName || a.fullName).map((a: any) => ({ id: String(a.id ?? a.displayName), name: a.displayName ?? a.fullName, position: a.position?.abbreviation ?? "", jersey: a.jersey == null ? undefined : String(a.jersey), dob: dateTuple(a.dateOfBirth?.slice(0,10)) ? a.dateOfBirth.slice(0,10) : undefined, sourceUrl: a.links?.find((l: any) => l.href?.startsWith("https://") && l.rel?.includes("playercard"))?.href ?? url, status: a.status?.type ?? a.status?.name, teamId, teamName: isHome ? game.homeTeam : game.awayTeam, teamAbbr: isHome ? game.homeAbbr : game.awayAbbr, league, ...context }));
   cache.set(key, { expires: Date.now() + 300000, athletes });
   return athletes;

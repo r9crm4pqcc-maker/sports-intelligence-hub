@@ -1,10 +1,9 @@
 /** Life path 28/1. 28 stays 28. It is the wealth compound, not a plain 1. */
 
 import { calcUniversalDay, calcUniversalMonth } from "@/lib/numerology";
-import { chineseMonthSign, chineseSign, lifePath } from "@/lib/vote-decode";
 import { sunSign } from "@/lib/life-studio";
 import { compat } from "@/lib/gg33";
-import { numberRelation, secretRelation, signRelation, type Sign } from "@/lib/vote-decode";
+import { chineseMonthSign, chineseSign, lifePath, numberRelation, secretRelation, signRelation, type Sign } from "@/lib/sign-core";
 
 export const PATH_28 = {
   label: "28/1",

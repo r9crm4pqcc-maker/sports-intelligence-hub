@@ -106,10 +106,10 @@
   --shadow-gold: 0 0 28px -6px rgba(255, 94, 14, 0.45);
   --shadow-elegant: 0 12px 32px -12px rgba(0, 0, 0, 0.65);
 
-  --app-font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --app-font-display: 'Space Grotesk', 'DM Sans', system-ui, sans-serif;
-  --app-font-serif: Georgia, serif;
-  --app-font-mono: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+  --app-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --app-font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --app-font-serif: Georgia, "Times New Roman", serif;
+  --app-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --radius: 0.5rem;
 }
 
@@ -128,8 +128,7 @@
     font-family: var(--app-font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
-    font-feature-settings: 'kern' 1, 'liga' 1, 'ss01' 1;
+    text-rendering: auto;
     letter-spacing: 0;
   }
 
@@ -138,14 +137,44 @@
     letter-spacing: 0;
   }
 
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb {
-    background: rgba(255, 112, 24, 0.4);
+  .app-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-anchor: none;
+    scrollbar-gutter: stable;
+    scroll-behavior: auto;
+  }
+  .app-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+  .app-scroll::-webkit-scrollbar-track { background: transparent; }
+  .app-scroll::-webkit-scrollbar-thumb {
+    background: hsl(25 100% 48% / 0.4);
     border-radius: 100px;
   }
-  ::-webkit-scrollbar-thumb:hover { background: #FF7018; }
-  * { scrollbar-width: thin; scrollbar-color: rgba(255, 112, 24, 0.4) transparent; }
+  .chip-row {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    padding-bottom: 0.25rem;
+  }
+  .chip-row::-webkit-scrollbar { display: none; }
+  .chip-row > * { scroll-snap-align: start; flex: none; }
+  .live-pip {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 999px;
+    background: hsl(var(--primary));
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.55);
+    animation: live-pip 1.6s ease-out infinite;
+  }
+  @keyframes live-pip {
+    70% { box-shadow: 0 0 0 6px transparent; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .live-pip { animation: none; }
+  }
 }
 
 /* ─── Ambient grain + glow background ─────────────────── */
@@ -169,7 +198,7 @@
   position: relative;
   overflow: hidden;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px -12px rgba(0, 0, 0, 0.65);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease;
 }
 .glass-card::after { display: none; }
 .glass-card:hover {
@@ -200,7 +229,7 @@
   background: linear-gradient(180deg, hsl(0 0% 8%), hsl(0 0% 5%));
   position: relative;
   overflow: hidden;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease;
 }
 .icon-circle::after {
   content: '';
@@ -225,13 +254,11 @@
   position: relative;
   overflow: hidden;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.15s ease;
 }
 .feature-card::after { display: none; }
 .feature-card:hover {
   border-color: rgba(255, 112, 24, 0.45);
-  box-shadow: 0 10px 28px -12px rgba(255, 112, 24, 0.2);
-  transform: translateY(-2px);
 }
 
 .category-grid {
@@ -279,7 +306,7 @@
   border-radius: 0.5rem;
   font-size: 0.8125rem;
   font-weight: 500;
-  transition: all 0.15s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  transition: background-color 0.15s ease, color 0.15s ease;
   cursor: pointer;
   user-select: none;
   border: 1px solid transparent;
@@ -346,7 +373,7 @@
   font-size: 0.875rem;
   color: hsl(var(--foreground));
   outline: none;
-  transition: all 0.25s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 .input-field:focus {
   box-shadow: 0 0 0 2px hsl(25 100% 48% / 0.25);
@@ -383,7 +410,7 @@
   box-shadow: 0 0 18px -4px rgba(255, 112, 24, 0.6);
 }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: auto; }
 ::selection { background: hsl(25 100% 48% / 0.35); color: hsl(25 100% 94%); }
 :focus-visible { outline: 2px solid hsl(25 100% 48% / 0.5); outline-offset: 2px; border-radius: 0.5rem; }
 

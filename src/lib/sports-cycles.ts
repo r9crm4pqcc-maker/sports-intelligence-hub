@@ -22,6 +22,27 @@ export function sportsCycles(birthMonth: number, birthDay: number, year: number,
   };
 }
 
+/** Clock hour 1–12. Midnight and noon are 12, not 0. */
+export function clockHour(hour24: number): number {
+  const hour = ((Math.trunc(hour24) % 24) + 24) % 24;
+  return hour % 12 || 12;
+}
+
+/** Personal hour = personal day + the clock hour, reduced the same way as the day. */
+export function personalHourAt(personalDayReduced: number, hour24: number) {
+  const compound = personalDayReduced + clockHour(hour24);
+  return { compound, reduced: sportsRoot(compound) };
+}
+
+/** Start, the next hour, and the closing hour (kickoff + 3). */
+export function personalHourArc(personalDayReduced: number, kickoffHour: number) {
+  return [0, 1, 3].map((offset) => personalHourAt(personalDayReduced, kickoffHour + offset)) as [
+    { compound: number; reduced: number },
+    { compound: number; reduced: number },
+    { compound: number; reduced: number },
+  ];
+}
+
 const VENUE_ZONES: [RegExp, string][] = [
   [/los angeles|san francisco|seattle|portland|sacramento|vegas|vancouver|intuit|crypto.com|golden 1|rogers arena|t-mobile arena|inglewood|santa clara|paradise/, "America/Los_Angeles"],
   [/phoenix|glendale|phx|footprint/, "America/Phoenix"],

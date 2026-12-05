@@ -3,12 +3,13 @@ import { reduceNum, lifePath, foundingPath, dayOfYear, luckyNumber, chineseSign,
 import { calcPersonalYear } from "./numerology";
 import { compat } from "./gg33";
 import { fmtMD, healingood } from "./healingood";
-import { sportsCycles, venueLocalTimeLabel } from "./sports-cycles";
+import { sportsCycles, personalHourArc, venueLocalTimeLabel } from "./sports-cycles";
 import { chineseYear, moonPhaseAt } from "./sports-decode";
 import { learningActive } from "./sports-learning";
 import { cueMatchPercent } from "./path28";
 import { localHourDate } from "./sports-clock";
 import { candidateSportsLifePath } from "./sports-method-candidate";
+import { ciphers, type CipherSet } from "./gematria-code";
 
 
 export type Tri = [number, number, number];
@@ -117,11 +118,12 @@ export function readEntity(b: Tri, game: Tri, kickoffHour: number | null, foundi
   const [y, m, d] = b; const [gy, gm, gd] = game;
   const lp = (founding ? foundingPath : lifePath)(y,m,d);
   const cycles = sportsCycles(m,d,gy,gm,gd), lucky = luckyNumber(y,m);
-  // Legacy fields remain neutral for old archive consumers, never calculated or scored.
+  const arc = kickoffHour == null ? null : personalHourArc(cycles.pd.reduced, kickoffHour);
+  // Personal day and the kickoff hour arc are shown. They do not score the side.
   return { date: b, gameDate: game, lp, secondary: num(d), doy: 0, doyRoot: 0, woy: 0, woyRoot: 0,
     moon: { phase: "", illum: 0, label: "" }, yearP: `${STEMS[yearStem(y)]} ${chineseSign(y,m,d)}`, monthP: monthPillar(y,m,d),
     py: { compound: cycles.py.compound, reduced: cycles.py.root }, pyFullCode: cycles.py.fullCode, pyCycleYear: cycles.py.cycleYear,
-    compatibility: null, hourKnown: false, pm: cycles.pm, pd: num(0), pw: num(0), ph: [0,0,0], lucky, luckyRoot: reduceNum(lucky),
+    compatibility: null, hourKnown: arc != null, pm: cycles.pm, pd: cycles.pd, pw: num(reduceNum(cycles.pm.reduced + isoWeek(gy, gm, gd))), ph: arc ? [arc[0].reduced, arc[1].reduced, arc[2].reduced] : [0, 0, 0], lucky, luckyRoot: reduceNum(lucky),
     matrix: { ...dateMatrix(b,game), lovers: [], today: dateMatrix(b,game).today.filter(t=>!/Lovers/.test(t)) } };
 
 }
@@ -142,3 +144,66 @@ export const recordRoot = (rec?: string) => {
 };
 /** Display-only: production runVotes is the sole sports scoring path. */
 export function sideScore(_r: CycleRead, _gameLp: number, _w = 1, _learned = false): number { return 0; }
+
+/** Five-cipher gematria for a name or phrase. */
+export function gematriaOf(text: string): CipherSet {
+  return ciphers(text);
+}
+
+/** Look for clean riddle matches between a name's ciphers and a set of target numbers (day of year, record endpoints, etc.). */
+export function gematriaRiddles(name: string, targets: { n: number; why: string }[]): { cipher: string; value: number; why: string }[] {
+  const c = ciphers(name);
+  const hits: { cipher: string; value: number; why: string }[] = [];
+  const map: [keyof CipherSet, string][] = [
+    ["ordinal", "English Ordinal"],
+    ["fullReduction", "Full Reduction"],
+    ["singleReduction", "Single Reduction"],
+    ["reverseOrdinal", "Reverse Ordinal"],
+    ["reverseReduction", "Reverse Reduction"],
+  ];
+  for (const [key, label] of map) {
+    for (const t of targets) {
+      if (c[key] === t.n) hits.push({ cipher: label, value: c[key], why: t.why });
+    }
+  }
+  return hits;
+}
+
+/** Date equations the way the user calculates them (month + day + year pieces). */
+export function dateEquations(y: number, m: number, d: number): { expr: string; value: number }[] {
+  const yy = y % 100;
+  return [
+    { expr: `(${m}) + (${d}) + (${yy})`, value: m + d + yy },
+    { expr: `(${m}) + (${d}) + ${String(y).split("").join(" + ")}`, value: m + d + [...String(y)].reduce((a, c) => a + +c, 0) },
+    { expr: `${m} + ${d} + ${yy}`, value: m + d + yy },
+    { expr: `(${m}) + (${d})`, value: m + d },
+  ];
+}
+
+/** Day of year and days remaining. */
+export function dayOfYearInfo(y: number, m: number, d: number): { doy: number; remaining: number } {
+  const doy = Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 86400000) + 1;
+  const end = Math.floor((Date.UTC(y, 11, 31) - Date.UTC(y, 0, 1)) / 86400000) + 1;
+  return { doy, remaining: end - doy };
+}
+
+/** Expanded riddle targets: day of year, days remaining, date equations, and record endpoints. */
+export function gematriaTargets(y: number, m: number, d: number, records: { name: string; record?: string }[]): { n: number; why: string }[] {
+  const { doy, remaining } = dayOfYearInfo(y, m, d);
+  const targets: { n: number; why: string }[] = [
+    { n: doy, why: `${doy}th day of the year` },
+    { n: remaining, why: `${remaining} days remaining` },
+  ];
+  for (const eq of dateEquations(y, m, d)) {
+    targets.push({ n: eq.value, why: `date ${eq.expr} = ${eq.value}` });
+  }
+  for (const r of records) {
+    const match = r.record?.match(/(\d+)-(\d+)/);
+    if (!match) continue;
+    const w = +match[1], l = +match[2];
+    targets.push({ n: w, why: `${r.name} wins ${w}` });
+    targets.push({ n: l, why: `${r.name} losses ${l}` });
+    targets.push({ n: w + l, why: `${r.name} games ${w + l}` });
+  }
+  return targets;
+}

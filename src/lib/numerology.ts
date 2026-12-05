@@ -405,6 +405,13 @@ export function calcPersonalDay(
   return { compound, reduced: reduce(compound) };
 }
 
+/** Personal hour = personal day + the 1–12 clock hour. Midnight and noon count as 12. */
+export function calcPersonalHour(personalDayReduced: number, hour24: number): { compound: number; reduced: number; clock: number } {
+  const clock = ((Math.trunc(hour24) % 24) + 24) % 24 % 12 || 12;
+  const compound = personalDayReduced + clock;
+  return { compound, reduced: reduce(compound), clock };
+}
+
 
 // ── Athlete Personal Day (SportsCode method) ────────────────────────────────
 // Personal Day = athlete's current Personal Year cycle + calendar month + the

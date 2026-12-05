@@ -53,17 +53,17 @@ function pairRel(pairs: [number, number][], a: number, b: number): boolean {
   return pairs.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
 }
 
-/** Layer order. Edit only with a reason; the learner reports on each layer by name. */
+/** Life path against the universal day is first. Personal year is last and does not decide ahead of it. */
 export const LAYER_ORDER = [
   "Universal day",
   "Personal day",
-  "Personal year",
   "Personal month",
   "Chinese enemy year",
   "Founding date",
   "Lucky number",
   "Colors",
   "Jersey",
+  "Personal year",
 ] as const;
 export type LayerName = (typeof LAYER_ORDER)[number];
 
@@ -265,11 +265,10 @@ export function reviewOrder(store: LearningStore, minSample = 30): string[] {
   const ranked = [...sized].sort((a, b) => (b.matchedWinner / b.votes) - (a.matchedWinner / a.votes));
   const proposal = ranked.map(s => `${s.layer} ${(s.matchedWinner / s.votes * 100).toFixed(0)}% over ${s.votes} votes`);
   if (store.autoReorder) {
-    const next = ranked.map(s => s.layer as LayerName);
-    // Layers with too little data keep their place after the ranked ones.
-    const rest = store.order.filter(l => !next.includes(l));
+    const next = ranked.map(s => s.layer as LayerName).filter((layer): layer is LayerName => layer !== "Personal year");
+    const rest = store.order.filter(l => l !== "Personal year" && !next.includes(l));
     const before = store.order.join(" > ");
-    store.order = [...next, ...rest];
+    store.order = [...next, ...rest, "Personal year"];
     store.changes.push(`${before}  =>  ${store.order.join(" > ")}  (${proposal.join("; ")})`);
   }
   return proposal;

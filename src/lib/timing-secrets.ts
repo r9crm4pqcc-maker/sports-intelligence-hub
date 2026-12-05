@@ -1,4 +1,4 @@
-import { reduceNum } from "./vote-decode";
+import { reduceNum } from "./sign-core";
 
 export interface SecretItem {
   title: string;

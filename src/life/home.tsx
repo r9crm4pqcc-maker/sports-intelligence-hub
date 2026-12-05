@@ -1,23 +1,15 @@
 import { calendarRitualsFor } from "@/lib/calendar-rituals";
 import { colorsForDay } from "@/lib/colorology";
 import { dailySecretsFor } from "@/lib/timing-secrets";
+import { centralDateParts } from "@/lib/sports-pregame-record";
 import { buildCalendarDayFit } from "./day";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link } from "@/lib/wouter";
 import { useLife } from "./context";
 import { Card, Tag } from "./kit";
 import { buildChart, fullName, readDay, upcoming, LIST_LABEL, type ListKind } from "@/lib/life-studio";
 import { DayFit } from "./day";
 import { cueDayPercent } from "@/lib/path28";
-
-function useToday() {
-  const [today, setToday] = useState<{ y: number; m: number; d: number } | null>(null);
-  useEffect(() => {
-    const t = new Date();
-    setToday({ y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate() });
-  }, []);
-  return today;
-}
 
 export function useDailyPing(headline: string, iso: string) {
   useEffect(() => {
@@ -31,7 +23,8 @@ export function useDailyPing(headline: string, iso: string) {
 
 export default function HomePage() {
   const { profile } = useLife();
-  const today = useToday();
+  const parts = centralDateParts();
+  const today = { y: parts.year, m: parts.month, d: parts.day };
   const read = today ? readDay(profile, today.y, today.m, today.d) : null;
   const chart = today ? buildChart(profile, today) : null;
   const fit = today ? buildCalendarDayFit(profile, today.y, today.m, today.d).fit : null;

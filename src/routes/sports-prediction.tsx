@@ -1,16 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import SportsPredictionPage from "@/imported-pages/sports-prediction";
+import SportsDesk from "@/components/sports-desk";
 
 export const Route = createFileRoute("/sports-prediction")({
   head: () => ({
     meta: [
-      { title: "Sports Prediction AI — The Sauce" },
-      { name: "description", content: "Order-only sports readings: numbers first, Chinese signs second, founding dates and city third; colors and jersey numbers as support." },
-      { property: "og:title", content: "Sports Prediction AI — The Sauce" },
-      { property: "og:description", content: "Order-only sports readings: numbers first, Chinese signs second, founding dates and city third; colors and jersey numbers as support." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { title: "Sports Prediction — The Sauce" },
+      { name: "description", content: "A transparent matchup framework that combines sports evidence with symbolic patterns and shows how each part holds up." },
     ],
   }),
-  component: () => <SportsPredictionPage />,
+  component: SportsDesk,
 });
