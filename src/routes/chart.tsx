@@ -1,16 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
-import ChartPage from "@/life/chart";
-
+import { createFileRoute, redirect } from "@tanstack/react-router";
 export const Route = createFileRoute("/chart")({
-  head: () => ({
-    meta: [
-      { title: "Your Chart — The Sauce" },
-      { name: "description", content: "Edit your birth data and read your full numerology chart." },
-      { property: "og:title", content: "Your Chart — The Sauce" },
-      { property: "og:description", content: "Edit your birth data and read your full numerology chart." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
-  component: () => <ChartPage />,
+  beforeLoad: () => { throw redirect({ to: "/sports-prediction" }); },
 });

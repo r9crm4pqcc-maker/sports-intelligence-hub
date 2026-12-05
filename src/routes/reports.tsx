@@ -1,16 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
-import ReportsPage from "@/life/reports";
-
+import { createFileRoute, redirect } from "@tanstack/react-router";
 export const Route = createFileRoute("/reports")({
-  head: () => ({
-    meta: [
-      { title: "Calendar — The Sauce" },
-      { name: "description", content: "Daily, monthly and yearly calendar compatibility for your Life Path." },
-      { property: "og:title", content: "Calendar — The Sauce" },
-      { property: "og:description", content: "Daily, monthly and yearly calendar compatibility for your Life Path." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
-  component: () => <ReportsPage />,
+  beforeLoad: () => { throw redirect({ to: "/sports-prediction" }); },
 });

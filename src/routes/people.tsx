@@ -1,16 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
-import PeoplePage from "@/life/people";
-
+import { createFileRoute, redirect } from "@tanstack/react-router";
 export const Route = createFileRoute("/people")({
-  head: () => ({
-    meta: [
-      { title: "People & Lookup — The Sauce" },
-      { name: "description", content: "Compare compatibility with family, friends and anyone by birth date." },
-      { property: "og:title", content: "People & Lookup — The Sauce" },
-      { property: "og:description", content: "Compare compatibility with family, friends and anyone by birth date." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
-  component: () => <PeoplePage />,
+  beforeLoad: () => { throw redirect({ to: "/sports-prediction" }); },
 });

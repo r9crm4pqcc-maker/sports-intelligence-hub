@@ -11,7 +11,6 @@ import {
 import { useEffect, type ReactNode } from "react";
 import { ClientOnly } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
-import { LifeProvider } from "@/life/context";
 import { supabase } from "@/integrations/supabase/client";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
@@ -88,7 +87,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "The Sauce" },
-      { name: "description", content: "Numerology, calendar timing and sports prediction tools." },
+      { name: "description", content: "Sports predictions, million-run simulations and a sports reference database." },
     ],
     links: [
       {
@@ -140,11 +139,9 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <TooltipProvider>
         <ClientOnly fallback={<div className="grid min-h-screen place-items-center text-sm text-muted-foreground">Loading…</div>}>
-          <LifeProvider>
             <AppShell>
               <Outlet />
             </AppShell>
-          </LifeProvider>
         </ClientOnly>
         <Toaster />
       </TooltipProvider>

@@ -1,5 +1,13 @@
 # Roadmap
 
+## Sports-only overhaul
+- [ ] Replace non-sports navigation and pages with Sports Prediction / Sports Database; blue, black, white theme
+- [ ] Automatically simulate exactly 1,000,000 runs per game with numerology and available pregame statistics without blocking interaction
+- [ ] Diagnose November 23 Bengals–Commanders miss, fix generalizable defects, and benchmark without outcome overrides
+- [ ] Confirm MLB pitchers, NHL goalies and soccer XI/goalkeeper from posted lineups; show sourced status
+- [ ] Add spread and total projections with a match winner on every market view
+- [ ] Verify live desktop/mobile flows, relevant tests, and commit
+
 - [x] Remove sports full-name/gematria totals; keep first-letter and first-vowel ordinal reduction as seasoning
 - [x] Automate final-winner capture and order-only mismatch review without rewriting forecasts or adding weights (visible schedules and saved pending forecasts; resumes on reopen)
 - [x] Inspect November 29 passes; expose first-tier conflicts; apply user-confirmed team Life Path vs Universal Day first

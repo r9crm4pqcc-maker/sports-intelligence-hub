@@ -48,68 +48,68 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* ─── Obsidian Terminal: deep carbon + electric #FF7018 ───── */
+/* ─── Sports terminal: black, white and electric blue ───── */
 :root {
-  --background: 225 25% 3%;
+  --background: 0 0% 3%;
   --foreground: 0 0% 98%;
   --year-label: 0 0% 100%;
   --border: 225 10% 15%;
-  --card: 225 18% 6.5%;
+  --card: 0 0% 6%;
   --card-foreground: 0 0% 98%;
   --card-border: 225 10% 16%;
-  --sidebar: 225 22% 4%;
+  --sidebar: 0 0% 4%;
   --sidebar-foreground: 240 6% 68%;
   --sidebar-border: 240 6% 13%;
-  --sidebar-primary: 21 100% 53%;
-  --sidebar-primary-foreground: 0 0% 0%;
-  --sidebar-accent: 21 100% 53%;
-  --sidebar-accent-foreground: 21 100% 53%;
-  --sidebar-ring: 21 100% 53%;
+  --sidebar-primary: 212 100% 53%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 212 100% 53%;
+  --sidebar-accent-foreground: 212 100% 53%;
+  --sidebar-ring: 212 100% 53%;
   --popover: 240 10% 8%;
   --popover-foreground: 0 0% 98%;
   --popover-border: 240 6% 18%;
-  --primary: 21 100% 54%;
-  --primary-foreground: 0 0% 0%;
-  --primary-border: 21 100% 44%;
-  --primary-glow: 21 100% 52%;
+  --primary: 212 100% 54%;
+  --primary-foreground: 0 0% 100%;
+  --primary-border: 212 100% 44%;
+  --primary-glow: 212 100% 52%;
   --secondary: 240 8% 11%;
   --secondary-foreground: 0 0% 96%;
   --secondary-border: 240 6% 18%;
   --muted: 240 8% 11%;
   --muted-foreground: 240 6% 60%;
-  --accent: 21 100% 53%;
-  --accent-foreground: 0 0% 0%;
+  --accent: 212 100% 53%;
+  --accent-foreground: 0 0% 100%;
   --destructive: 0 72% 58%;
   --destructive-foreground: 0 0% 100%;
   --destructive-border: 0 60% 40%;
   --input: 240 6% 17%;
-  --ring: 21 100% 53%;
-  --chart-1: 21 100% 53%;
+  --ring: 212 100% 53%;
+  --chart-1: 212 100% 53%;
   --chart-2: 0 0% 100%;
-  --chart-3: 25 80% 38%;
+  --chart-3: 212 80% 38%;
   --chart-4: 0 0% 70%;
-  --chart-5: 25 65% 28%;
+  --chart-5: 212 65% 28%;
 
-  --sport-mlb: 14 100% 55%;
-  --sport-soccer: 142 71% 54%;
-  --sport-nba: 271 91% 65%;
-  --sport-nfl: 24 100% 54%;
-  --sport-nhl: 199 89% 56%;
-  --sport-college: 45 93% 54%;
-  --sport-more: 346 87% 58%;
+  --sport-mlb: 212 100% 60%;
+  --sport-soccer: 212 100% 60%;
+  --sport-nba: 212 100% 60%;
+  --sport-nfl: 212 100% 60%;
+  --sport-nhl: 212 100% 60%;
+  --sport-college: 212 100% 60%;
+  --sport-more: 212 100% 60%;
 
-  --badge-outline: rgba(255, 94, 14, 0.4);
+  --badge-outline: hsl(var(--primary) / 0.4);
   --button-outline: rgba(255, 255, 255, 0.12);
 
-  --gradient-gold: #FF5E0E;
+  --gradient-gold: hsl(var(--primary));
   --gradient-noir: #06070A;
-  --shadow-gold: 0 0 28px -6px rgba(255, 94, 14, 0.45);
+  --shadow-gold: 0 0 28px -6px hsl(var(--primary) / 0.45);
   --shadow-elegant: 0 12px 32px -12px rgba(0, 0, 0, 0.65);
 
-  --app-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --app-font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --app-font-sans: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --app-font-display: "Space Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --app-font-serif: Georgia, "Times New Roman", serif;
-  --app-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --app-font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
   --radius: 0.5rem;
 }
 
@@ -147,7 +147,7 @@
   .app-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
   .app-scroll::-webkit-scrollbar-track { background: transparent; }
   .app-scroll::-webkit-scrollbar-thumb {
-    background: hsl(25 100% 48% / 0.4);
+    background: hsl(212 100% 48% / 0.4);
     border-radius: 100px;
   }
   .chip-row {
@@ -187,8 +187,8 @@
 
 /* ─── Hover-elevate helpers ──────────────────── */
 .hover-elevate { transition: background-color .2s ease, transform .2s ease; }
-.hover-elevate:hover { background-color: hsl(25 100% 48% / 0.06); }
-.active-elevate-2:active { background-color: hsl(25 100% 48% / 0.12); transform: translateY(1px); }
+.hover-elevate:hover { background-color: hsl(212 100% 48% / 0.06); }
+.active-elevate-2:active { background-color: hsl(212 100% 48% / 0.12); transform: translateY(1px); }
 
 /* ─── Cards ───────────────────────────────────────── */
 .glass-card {
@@ -202,7 +202,7 @@
 }
 .glass-card::after { display: none; }
 .glass-card:hover {
-  border-color: rgba(255, 112, 24, 0.38);
+  border-color: hsl(var(--primary) / 0.38);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 28px -12px rgba(0, 0, 0, 0.8);
 }
 
@@ -225,7 +225,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid hsl(25 30% 22%);
+  border: 1px solid hsl(212 30% 22%);
   background: linear-gradient(180deg, hsl(0 0% 8%), hsl(0 0% 5%));
   position: relative;
   overflow: hidden;
@@ -236,7 +236,7 @@
   position: absolute;
   top: 0; left: 0; right: 0;
   height: 40%;
-  background: linear-gradient(180deg, hsl(25 100% 50% / 0.08), transparent);
+  background: linear-gradient(180deg, hsl(212 100% 50% / 0.08), transparent);
   border-radius: inherit;
   pointer-events: none;
 }
@@ -258,7 +258,7 @@
 }
 .feature-card::after { display: none; }
 .feature-card:hover {
-  border-color: rgba(255, 112, 24, 0.45);
+  border-color: hsl(var(--primary) / 0.45);
 }
 
 .category-grid {
@@ -271,7 +271,7 @@
 .divider-blue {
   height: 1px;
   margin: 1.25rem 0;
-  background: linear-gradient(90deg, transparent, hsl(25 100% 48% / 0.35), transparent);
+  background: linear-gradient(90deg, transparent, hsl(212 100% 48% / 0.35), transparent);
 }
 
 /* ─── Page typography ─────────────────────────────── */
@@ -286,14 +286,14 @@
 .page-title span.blue,
 .page-title span.yellow,
 .page-title span.gold {
-  color: #FF7018;
+  color: hsl(var(--primary));
 }
 
 .page-subtitle {
   font-size: 0.875rem;
   color: hsl(var(--muted-foreground));
   margin-top: 0.5rem;
-  letter-spacing: 0.005em;
+  letter-spacing: 0;
   line-height: 1.5;
 }
 
@@ -319,7 +319,7 @@
   color: hsl(var(--foreground));
   border-color: hsl(var(--border));
   font-weight: 700;
-  box-shadow: inset 3px 0 0 #FF7018;
+  box-shadow: inset 3px 0 0 hsl(var(--primary));
 }
 .nav-item-inactive { color: hsl(240 6% 64%); }
 .nav-item-inactive:hover {
@@ -332,15 +332,15 @@
   width: 0.4375rem;
   height: 0.4375rem;
   border-radius: 9999px;
-  background-color: hsl(25 100% 58%);
-  box-shadow: 0 0 8px hsl(25 100% 48% / 0.65);
+  background-color: hsl(212 100% 58%);
+  box-shadow: 0 0 8px hsl(212 100% 48% / 0.65);
   animation: pulse-glow 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 .status-dot-soon {
   width: 0.4375rem;
   height: 0.4375rem;
   border-radius: 9999px;
-  background-color: hsl(25 100% 48%);
+  background-color: hsl(212 100% 48%);
 }
 @keyframes pulse-glow {
   0%, 100% { opacity: 1; }
@@ -356,10 +356,10 @@
   border-radius: 9999px;
   font-size: 0.6875rem;
   font-weight: 600;
-  background: hsl(25 100% 48% / 0.1);
-  color: hsl(25 100% 60%);
-  border: 1px solid hsl(25 80% 35% / 0.4);
-  letter-spacing: 0.08em;
+  background: hsl(212 100% 48% / 0.1);
+  color: hsl(212 100% 60%);
+  border: 1px solid hsl(212 80% 35% / 0.4);
+  letter-spacing: 0;
   text-transform: uppercase;
 }
 
@@ -376,8 +376,8 @@
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 .input-field:focus {
-  box-shadow: 0 0 0 2px hsl(25 100% 48% / 0.25);
-  border-color: hsl(25 100% 48%);
+  box-shadow: 0 0 0 2px hsl(212 100% 48% / 0.25);
+  border-color: hsl(212 100% 48%);
   background: hsl(0 0% 8%);
 }
 
@@ -398,21 +398,21 @@
   transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 .cal-cell:hover {
-  border-color: rgba(255, 112, 24, 0.55);
-  color: #FF7018;
-  background: rgba(255, 112, 24, 0.06);
+  border-color: hsl(var(--primary) / 0.55);
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / 0.06);
 }
 .cal-cell-today {
-  background: #FF7018;
-  border-color: #FF7018;
+  background: hsl(var(--primary));
+  border-color: hsl(var(--primary));
   color: #000;
   font-weight: 800;
-  box-shadow: 0 0 18px -4px rgba(255, 112, 24, 0.6);
+  box-shadow: 0 0 18px -4px hsl(var(--primary) / 0.6);
 }
 
 html { scroll-behavior: auto; }
-::selection { background: hsl(25 100% 48% / 0.35); color: hsl(25 100% 94%); }
-:focus-visible { outline: 2px solid hsl(25 100% 48% / 0.5); outline-offset: 2px; border-radius: 0.5rem; }
+::selection { background: hsl(212 100% 48% / 0.35); color: hsl(212 100% 94%); }
+:focus-visible { outline: 2px solid hsl(212 100% 48% / 0.5); outline-offset: 2px; border-radius: 0.5rem; }
 
 /* Saved theme preferences retain the same orange brand accent. */
 :root[data-theme="light"] {
@@ -421,7 +421,7 @@ html { scroll-behavior: auto; }
   --muted: 240 5% 93%; --muted-foreground: 240 5% 40%; --secondary: 240 5% 93%;
   --secondary-foreground: 240 8% 12%; --sidebar: 240 5% 95%; --sidebar-border: 240 6% 84%;
   --sidebar-foreground: 240 5% 35%; --popover: 0 0% 100%; --popover-foreground: 240 8% 12%;
-  --primary: 25 100% 31%; --ring: 25 100% 31%; --accent: 25 100% 31%;
+  --primary: 212 100% 31%; --ring: 212 100% 31%; --accent: 212 100% 31%;
   --primary-foreground: 0 0% 100%; --accent-foreground: 0 0% 100%;
 }
 :root[data-theme="light"] .glass-card,

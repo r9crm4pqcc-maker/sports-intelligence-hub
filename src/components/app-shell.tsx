@@ -1,29 +1,13 @@
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "@/lib/wouter";
-import { CalendarDays, Target, Users, Layers, TrendingUp, Trophy, Sun, Menu, X, Zap, Home, UserRound, Type, Orbit, Settings } from "lucide-react";
+import { Layers, Trophy, Menu, X, Zap } from "lucide-react";
 
 const NAV_GROUPS = [
-  { title: "1 · Home", items: [{ label: "Home", icon: Home, href: "/" }] },
-  { title: "2 · Chart", items: [{ label: "Your Chart", icon: UserRound, href: "/chart" }] },
-  { title: "3 · Dates & Timing", items: [
-    { label: "Date Library", icon: CalendarDays, href: "/dates" },
-    { label: "Date Types", icon: Target, href: "/timing" },
-    { label: "Calendar", icon: Sun, href: "/reports" },
-    { label: "Personal Cycles", icon: Orbit, href: "/cycles" },
-  ] },
-  { title: "5 · People & Lookup", items: [
-    { label: "People & Lookup", icon: Users, href: "/people" },
-    { label: "Brands & Places", icon: Layers, href: "/advanced" },
+  { title: "Sports desk", items: [
+    { label: "Sports Prediction", icon: Trophy, href: "/sports-prediction" },
     { label: "Sports Database", icon: Layers, href: "/sports-database" },
   ] },
-  { title: "6 · Tools", items: [
-    { label: "Sports Prediction", icon: Trophy, href: "/sports-prediction" },
-    { label: "Soccer AI", icon: Trophy, href: "/soccer-ai" },
-    { label: "Letterology", icon: Type, href: "/letterology" },
-    { label: "Trading AI", icon: TrendingUp, href: "/trading-ai" },
-  ] },
-  { title: "7 · Settings", items: [{ label: "Settings", icon: Settings, href: "/settings" }] },
 ];
 
 function isActive(href: string, loc: string, search: string) {
@@ -41,13 +25,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const search = useSearch();
   const [open, setOpen] = useState(false);
   const scroller = useRef<HTMLElement>(null);
-  useEffect(() => { document.documentElement.dataset["theme"] = localStorage.getItem("life-theme") || "dark"; }, []);
+  useEffect(() => { document.documentElement.dataset["theme"] = "dark"; }, []);
   useEffect(() => { scroller.current?.scrollTo(0, 0); }, [loc, search]);
   const close = () => setOpen(false);
   return (
     <div className="flex h-dvh overflow-hidden bg-background text-foreground sparkle-bg">
       {open && <div className="fixed inset-0 bg-background/80 z-40 lg:hidden" onClick={close} />}
-      <aside className={`fixed top-0 left-0 h-full w-[18rem] flex flex-col z-50 bg-sidebar border-r border-sidebar-border transition-transform duration-300 lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"} lg:static lg:z-auto`}>
+      <aside className={`fixed top-0 left-0 h-full w-[15rem] flex flex-col z-50 bg-sidebar border-r border-sidebar-border transition-transform duration-300 lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"} lg:static lg:z-auto`}>
         <div className="px-4 py-4 flex items-center justify-between shrink-0 border-b border-sidebar-border">
           <Link href="/" onClick={close} className="flex items-center gap-3 group">
             <div className="w-10 h-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shadow-[var(--shadow-gold)] transition-transform group-hover:scale-105">
@@ -62,7 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav className="app-scroll flex-1 px-3 py-3 space-y-4">
           {NAV_GROUPS.map(group => (
             <div key={group.title} className="space-y-1">
-              <p className="px-2.5 pb-1 text-xs font-bold uppercase text-foreground"><span className="text-primary mr-2">{group.title.split(" · ")[0]} ·</span>{group.title.split(" · ")[1]}</p>
+              <p className="px-2.5 pb-1 text-xs font-bold uppercase text-foreground">{group.title}</p>
               {group.items.map(n => {
                 const Icon = n.icon;
                 const active = n.href ? isActive(n.href, loc, search) : false;
@@ -80,7 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="text-[10px] font-mono text-muted-foreground">{new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
             </div>
             <div className="mt-2.5 pt-2.5 border-t border-border/80">
-              <p className="text-[9.5px] tracking-[0.14em] uppercase text-muted-foreground mt-0.5" data-testid="homage">#HOMAGE GG33 & CUE</p>
+              <p className="text-[9.5px] tracking-normal uppercase text-muted-foreground mt-0.5" data-testid="homage">#HOMAGE GG33 & CUE</p>
             </div>
           </div>
         </div>
