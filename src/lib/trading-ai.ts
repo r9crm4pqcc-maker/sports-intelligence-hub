@@ -1,13 +1,20 @@
-// ShemUniverse MarketCode — full trading decode engine.
+// MarketCode — full trading decode engine.
 // Implements the user's MarketCode framework: numerology (universal day/month/year,
 // master + karmic-debt days, entity lifepath + name number), lunar phase bias,
 // moon-sign sector spotlight, Chinese four pillars, Mercury retrograde + eclipse
 // vetoes, and a 0-7 confluence score → LONG / SHORT / STAND ASIDE + sizing.
 
 import {
-  reduceMaster, digitSum, nameNumber, lifePath as lifePathOf,
-  chineseYear, chineseMonth, chineseHour,
-  moonPhase, moonSign, westernSign,
+  reduceMaster,
+  digitSum,
+  nameNumber,
+  lifePath as lifePathOf,
+  chineseYear,
+  chineseMonth,
+  chineseHour,
+  moonPhase,
+  moonSign,
+  westernSign,
 } from "./sports-decode";
 import { cueDayBand, cueDayPercent, dayCompatibility, fitFace } from "@/lib/path28";
 import { chineseMonthSign, chineseSign, lifePath as chartLifePath } from "@/lib/vote-decode";
@@ -26,124 +33,294 @@ export interface TradingEntity {
 }
 
 export const TRADING_ENTITIES: TradingEntity[] = [
-  { symbol: "SPX",  name: "S&P 500",       category: "index",  anchorDate: "03/04/1957", description: "S&P 500 composite index", sector: "Capricorn" },
-  { symbol: "NDX",  name: "Nasdaq 100",    category: "index",  anchorDate: "02/08/1971", description: "Nasdaq composite index",  sector: "Aquarius" },
-  { symbol: "DJI",  name: "Dow Jones",     category: "index",  anchorDate: "05/26/1896", description: "Dow Jones Industrial",    sector: "Capricorn" },
-  { symbol: "RUT",  name: "Russell 2000",  category: "index",  anchorDate: "01/01/1984", description: "Small-cap index",         sector: "Aries" },
-  { symbol: "SPY",  name: "SPY ETF",       category: "etf",    anchorDate: "01/22/1993", description: "SPDR S&P 500 ETF",        sector: "Capricorn" },
-  { symbol: "QQQ",  name: "QQQ ETF",       category: "etf",    anchorDate: "03/10/1999", description: "Invesco Nasdaq ETF",      sector: "Aquarius" },
-  { symbol: "NVDA", name: "NVIDIA",        category: "stock",  anchorDate: "01/22/1999", description: "AI / GPU leader",         sector: "Aquarius" },
-  { symbol: "TSLA", name: "Tesla",         category: "stock",  anchorDate: "06/29/2010", description: "EV & energy",             sector: "Cancer" },
-  { symbol: "AAPL", name: "Apple",         category: "stock",  anchorDate: "12/12/1980", description: "Consumer electronics",    sector: "Sagittarius" },
-  { symbol: "AMD",  name: "AMD",           category: "stock",  anchorDate: "09/27/1972", description: "Semiconductors",          sector: "Libra" },
-  { symbol: "META", name: "Meta",          category: "stock",  anchorDate: "02/01/2012", description: "Social media",            sector: "Aquarius" },
-  { symbol: "AMZN", name: "Amazon",        category: "stock",  anchorDate: "05/15/1997", description: "E-commerce & cloud",      sector: "Taurus" },
-  { symbol: "GOOGL",name: "Alphabet",      category: "stock",  anchorDate: "08/19/2004", description: "Search & cloud",          sector: "Leo" },
-  { symbol: "MSFT", name: "Microsoft",     category: "stock",  anchorDate: "03/13/1986", description: "Software & cloud",        sector: "Pisces" },
-  { symbol: "COIN", name: "Coinbase",      category: "stock",  anchorDate: "04/14/2021", description: "Crypto exchange",         sector: "Aries" },
-  { symbol: "MSTR", name: "MicroStrategy", category: "stock",  anchorDate: "06/11/1998", description: "BTC treasury",            sector: "Gemini" },
-  { symbol: "PLTR", name: "Palantir",      category: "stock",  anchorDate: "09/30/2020", description: "AI / data",               sector: "Libra" },
-  { symbol: "SMCI", name: "Super Micro",   category: "stock",  anchorDate: "03/29/2007", description: "AI server hardware",      sector: "Aries" },
-  { symbol: "BTC",  name: "Bitcoin",       category: "crypto", anchorDate: "01/03/2009", description: "Bitcoin genesis",         sector: "Capricorn" },
-  { symbol: "ETH",  name: "Ethereum",      category: "crypto", anchorDate: "07/30/2015", description: "Ethereum mainnet",        sector: "Leo" },
+  {
+    symbol: "SPX",
+    name: "S&P 500",
+    category: "index",
+    anchorDate: "03/04/1957",
+    description: "S&P 500 composite index",
+    sector: "Capricorn",
+  },
+  {
+    symbol: "NDX",
+    name: "Nasdaq 100",
+    category: "index",
+    anchorDate: "02/08/1971",
+    description: "Nasdaq composite index",
+    sector: "Aquarius",
+  },
+  {
+    symbol: "DJI",
+    name: "Dow Jones",
+    category: "index",
+    anchorDate: "05/26/1896",
+    description: "Dow Jones Industrial",
+    sector: "Capricorn",
+  },
+  {
+    symbol: "RUT",
+    name: "Russell 2000",
+    category: "index",
+    anchorDate: "01/01/1984",
+    description: "Small-cap index",
+    sector: "Aries",
+  },
+  {
+    symbol: "SPY",
+    name: "SPY ETF",
+    category: "etf",
+    anchorDate: "01/22/1993",
+    description: "SPDR S&P 500 ETF",
+    sector: "Capricorn",
+  },
+  {
+    symbol: "QQQ",
+    name: "QQQ ETF",
+    category: "etf",
+    anchorDate: "03/10/1999",
+    description: "Invesco Nasdaq ETF",
+    sector: "Aquarius",
+  },
+  {
+    symbol: "NVDA",
+    name: "NVIDIA",
+    category: "stock",
+    anchorDate: "01/22/1999",
+    description: "AI / GPU leader",
+    sector: "Aquarius",
+  },
+  {
+    symbol: "TSLA",
+    name: "Tesla",
+    category: "stock",
+    anchorDate: "06/29/2010",
+    description: "EV & energy",
+    sector: "Cancer",
+  },
+  {
+    symbol: "AAPL",
+    name: "Apple",
+    category: "stock",
+    anchorDate: "12/12/1980",
+    description: "Consumer electronics",
+    sector: "Sagittarius",
+  },
+  {
+    symbol: "AMD",
+    name: "AMD",
+    category: "stock",
+    anchorDate: "09/27/1972",
+    description: "Semiconductors",
+    sector: "Libra",
+  },
+  {
+    symbol: "META",
+    name: "Meta",
+    category: "stock",
+    anchorDate: "02/01/2012",
+    description: "Social media",
+    sector: "Aquarius",
+  },
+  {
+    symbol: "AMZN",
+    name: "Amazon",
+    category: "stock",
+    anchorDate: "05/15/1997",
+    description: "E-commerce & cloud",
+    sector: "Taurus",
+  },
+  {
+    symbol: "GOOGL",
+    name: "Alphabet",
+    category: "stock",
+    anchorDate: "08/19/2004",
+    description: "Search & cloud",
+    sector: "Leo",
+  },
+  {
+    symbol: "MSFT",
+    name: "Microsoft",
+    category: "stock",
+    anchorDate: "03/13/1986",
+    description: "Software & cloud",
+    sector: "Pisces",
+  },
+  {
+    symbol: "COIN",
+    name: "Coinbase",
+    category: "stock",
+    anchorDate: "04/14/2021",
+    description: "Crypto exchange",
+    sector: "Aries",
+  },
+  {
+    symbol: "MSTR",
+    name: "MicroStrategy",
+    category: "stock",
+    anchorDate: "06/11/1998",
+    description: "BTC treasury",
+    sector: "Gemini",
+  },
+  {
+    symbol: "PLTR",
+    name: "Palantir",
+    category: "stock",
+    anchorDate: "09/30/2020",
+    description: "AI / data",
+    sector: "Libra",
+  },
+  {
+    symbol: "SMCI",
+    name: "Super Micro",
+    category: "stock",
+    anchorDate: "03/29/2007",
+    description: "AI server hardware",
+    sector: "Aries",
+  },
+  {
+    symbol: "BTC",
+    name: "Bitcoin",
+    category: "crypto",
+    anchorDate: "01/03/2009",
+    description: "Bitcoin genesis",
+    sector: "Capricorn",
+  },
+  {
+    symbol: "ETH",
+    name: "Ethereum",
+    category: "crypto",
+    anchorDate: "07/30/2015",
+    description: "Ethereum mainnet",
+    sector: "Leo",
+  },
 ];
 
 // ─── Ephemeris tables (hard-coded 2024-2027) ─────────────────────────────────
 // Mercury retrograde windows (UTC) — from NASA / published astronomy tables.
 const MERCURY_RETRO: [string, string][] = [
-  ["2024-04-01","2024-04-25"],
-  ["2024-08-05","2024-08-28"],
-  ["2024-11-25","2024-12-15"],
-  ["2025-03-15","2025-04-07"],
-  ["2025-07-18","2025-08-11"],
-  ["2025-11-09","2025-11-29"],
-  ["2026-02-26","2026-03-20"],
-  ["2026-06-29","2026-07-23"],
-  ["2026-10-24","2026-11-13"],
-  ["2027-02-09","2027-03-03"],
-  ["2027-06-10","2027-07-04"],
-  ["2027-10-07","2027-10-28"],
+  ["2024-04-01", "2024-04-25"],
+  ["2024-08-05", "2024-08-28"],
+  ["2024-11-25", "2024-12-15"],
+  ["2025-03-15", "2025-04-07"],
+  ["2025-07-18", "2025-08-11"],
+  ["2025-11-09", "2025-11-29"],
+  ["2026-02-26", "2026-03-20"],
+  ["2026-06-29", "2026-07-23"],
+  ["2026-10-24", "2026-11-13"],
+  ["2027-02-09", "2027-03-03"],
+  ["2027-06-10", "2027-07-04"],
+  ["2027-10-07", "2027-10-28"],
 ];
 // Solar + lunar eclipses (approx dates, UTC) 2024-2027
 const ECLIPSES: string[] = [
-  "2024-03-25","2024-04-08","2024-09-18","2024-10-02",
-  "2025-03-14","2025-03-29","2025-09-07","2025-09-21",
-  "2026-02-17","2026-03-03","2026-08-12","2026-08-28",
-  "2027-02-06","2027-02-20","2027-07-18","2027-08-02","2027-08-17",
+  "2024-03-25",
+  "2024-04-08",
+  "2024-09-18",
+  "2024-10-02",
+  "2025-03-14",
+  "2025-03-29",
+  "2025-09-07",
+  "2025-09-21",
+  "2026-02-17",
+  "2026-03-03",
+  "2026-08-12",
+  "2026-08-28",
+  "2027-02-06",
+  "2027-02-20",
+  "2027-07-18",
+  "2027-08-02",
+  "2027-08-17",
 ];
 
-function inWindow(dateISO: string, windows: [string,string][]): boolean {
-  const d = dateISO.slice(0,10);
-  return windows.some(([a,b]) => a <= d && d <= b);
+function inWindow(dateISO: string, windows: [string, string][]): boolean {
+  const d = dateISO.slice(0, 10);
+  return windows.some(([a, b]) => a <= d && d <= b);
 }
 function inList(dateISO: string, list: string[]): boolean {
-  return list.includes(dateISO.slice(0,10));
+  return list.includes(dateISO.slice(0, 10));
 }
 
 // ─── Sector map (Part 5) ────────────────────────────────────────────────────
-export const SECTOR_MAP: Record<string,string> = {
-  Aquarius:"Tech / AI / software / semis",
-  Pisces:"Biotech / pharma / speculative growth",
-  Aries:"Momentum / startups / high beta",
-  Taurus:"Banking / assets / commodities / real estate",
-  Gemini:"Communications / media / telecom",
-  Cancer:"Consumer / housing / food",
-  Leo:"Entertainment / luxury / branding",
-  Virgo:"Healthcare / precision / analytics",
-  Libra:"Retail / fashion / consumer balance",
-  Scorpio:"Energy / oil / hidden value",
-  Sagittarius:"Travel / expansion / global",
-  Capricorn:"Institutions / industrials / legacy",
+export const SECTOR_MAP: Record<string, string> = {
+  Aquarius: "Tech / AI / software / semis",
+  Pisces: "Biotech / pharma / speculative growth",
+  Aries: "Momentum / startups / high beta",
+  Taurus: "Banking / assets / commodities / real estate",
+  Gemini: "Communications / media / telecom",
+  Cancer: "Consumer / housing / food",
+  Leo: "Entertainment / luxury / branding",
+  Virgo: "Healthcare / precision / analytics",
+  Libra: "Retail / fashion / consumer balance",
+  Scorpio: "Energy / oil / hidden value",
+  Sagittarius: "Travel / expansion / global",
+  Capricorn: "Institutions / industrials / legacy",
 };
 
 // ─── Lunar phase → direction bias (Part 2.1) ────────────────────────────────
-const LUNAR_DIR: Record<string,"LONG"|"SHORT"|"NEUTRAL"> = {
-  "New Moon":"LONG","Waxing Crescent":"LONG","First Quarter":"LONG",
-  "Waxing Gibbous":"LONG",
-  "Full Moon":"SHORT","Waning Gibbous":"SHORT","Last Quarter":"SHORT",
-  "Waning Crescent":"NEUTRAL",
+const LUNAR_DIR: Record<string, "LONG" | "SHORT" | "NEUTRAL"> = {
+  "New Moon": "LONG",
+  "Waxing Crescent": "LONG",
+  "First Quarter": "LONG",
+  "Waxing Gibbous": "LONG",
+  "Full Moon": "SHORT",
+  "Waning Gibbous": "SHORT",
+  "Last Quarter": "SHORT",
+  "Waning Crescent": "NEUTRAL",
 };
 
 // ─── Chinese element cycle ──────────────────────────────────────────────────
-const STEM_ELEMENTS = ["Wood","Wood","Fire","Fire","Earth","Earth","Metal","Metal","Water","Water"];
+const STEM_ELEMENTS = ["Wood", "Wood", "Fire", "Fire", "Earth", "Earth", "Metal", "Metal", "Water", "Water"];
 function stemElement(year: number): string {
   const i = (((year - 4) % 10) + 10) % 10;
   return STEM_ELEMENTS[i];
 }
 // Generating: Wood→Fire→Earth→Metal→Water→Wood
-const GENERATES: Record<string,string> = { Wood:"Fire", Fire:"Earth", Earth:"Metal", Metal:"Water", Water:"Wood" };
+const GENERATES: Record<string, string> = {
+  Wood: "Fire",
+  Fire: "Earth",
+  Earth: "Metal",
+  Metal: "Water",
+  Water: "Wood",
+};
 // Controlling: Wood→Earth→Water→Fire→Metal→Wood
-const CONTROLS: Record<string,string> = { Wood:"Earth", Earth:"Water", Water:"Fire", Fire:"Metal", Metal:"Wood" };
+const CONTROLS: Record<string, string> = { Wood: "Earth", Earth: "Water", Water: "Fire", Fire: "Metal", Metal: "Wood" };
 
 // ─── Universal Day / Month / Year ───────────────────────────────────────────
-function uniYear(year: number): number { return reduceMaster(digitSum(year)); }
-function uniMonth(year: number, month: number): number { return reduceMaster(uniYear(year) + reduceMaster(month)); }
-function uniDayRaw(y: number, m: number, d: number): number {
-  return `${String(m).padStart(2,"0")}${String(d).padStart(2,"0")}${y}`
-    .split("").reduce((a,c)=>a+Number(c),0);
+function uniYear(year: number): number {
+  return reduceMaster(digitSum(year));
 }
-export function universalDay(y: number, m: number, d: number): { raw: number; reduced: number; master: 11|22|33|null; karmic: boolean } {
-  const raw = uniDayRaw(y,m,d);
+function uniMonth(year: number, month: number): number {
+  return reduceMaster(uniYear(year) + reduceMaster(month));
+}
+function uniDayRaw(y: number, m: number, d: number): number {
+  return `${String(m).padStart(2, "0")}${String(d).padStart(2, "0")}${y}`.split("").reduce((a, c) => a + Number(c), 0);
+}
+export function universalDay(
+  y: number,
+  m: number,
+  d: number,
+): { raw: number; reduced: number; master: 11 | 22 | 33 | null; karmic: boolean } {
+  const raw = uniDayRaw(y, m, d);
   const reduced = reduceMaster(raw);
-  const master = reduced === 11 || reduced === 22 || reduced === 33 ? reduced as 11|22|33 : null;
+  const master = reduced === 11 || reduced === 22 || reduced === 33 ? (reduced as 11 | 22 | 33) : null;
   const karmic = raw === 13 || raw === 14 || raw === 16 || raw === 19;
   return { raw, reduced, master, karmic };
 }
 
 // ─── Universal Day mood table ───────────────────────────────────────────────
-const DAY_MOOD: Record<number, { name: string; character: string; bias: "LONG"|"SHORT"|"NEUTRAL" }> = {
-  1:  { name:"Initiation", character:"Breakouts / buyers lead",              bias:"LONG" },
-  2:  { name:"Balance",    character:"Range-bound / quiet reversals",         bias:"NEUTRAL" },
-  3:  { name:"Expansion",  character:"Loud hype pops / scattered",            bias:"LONG" },
-  4:  { name:"Structure",  character:"Slow grind / support holds",            bias:"LONG" },
-  5:  { name:"Change",     character:"Whipsaw / news-driven",                 bias:"NEUTRAL" },
-  6:  { name:"Harmony",    character:"Recovery / dip-buying",                 bias:"LONG" },
-  7:  { name:"Analysis",   character:"Pullbacks / traps / low volume",        bias:"SHORT" },
-  8:  { name:"Power",      character:"Institutional flow / directional",      bias:"LONG" },
-  9:  { name:"Completion", character:"Tops/bottoms / exhaustion",             bias:"SHORT" },
-  11: { name:"Live Wire",  character:"Sudden swings / emotional spikes",      bias:"NEUTRAL" },
-  22: { name:"Master Builder", character:"Major level breaks on size",        bias:"LONG" },
-  33: { name:"Master Teacher", character:"Crowd blow-offs / big reversals",   bias:"SHORT" },
+const DAY_MOOD: Record<number, { name: string; character: string; bias: "LONG" | "SHORT" | "NEUTRAL" }> = {
+  1: { name: "Initiation", character: "Breakouts / buyers lead", bias: "LONG" },
+  2: { name: "Balance", character: "Range-bound / quiet reversals", bias: "NEUTRAL" },
+  3: { name: "Expansion", character: "Loud hype pops / scattered", bias: "LONG" },
+  4: { name: "Structure", character: "Slow grind / support holds", bias: "LONG" },
+  5: { name: "Change", character: "Whipsaw / news-driven", bias: "NEUTRAL" },
+  6: { name: "Harmony", character: "Recovery / dip-buying", bias: "LONG" },
+  7: { name: "Analysis", character: "Pullbacks / traps / low volume", bias: "SHORT" },
+  8: { name: "Power", character: "Institutional flow / directional", bias: "LONG" },
+  9: { name: "Completion", character: "Tops/bottoms / exhaustion", bias: "SHORT" },
+  11: { name: "Live Wire", character: "Sudden swings / emotional spikes", bias: "NEUTRAL" },
+  22: { name: "Master Builder", character: "Major level breaks on size", bias: "LONG" },
+  33: { name: "Master Teacher", character: "Crowd blow-offs / big reversals", bias: "SHORT" },
 };
 
 // ─── Confluence checks ──────────────────────────────────────────────────────
@@ -155,24 +332,24 @@ export interface ConfluenceCheck {
 
 // ─── Trade timing windows (from your original table) ────────────────────────
 const WINDOWS: Record<number, { entry: string; exit: string; cautions: string[] }> = {
-  1: { entry:"9:30–10:15 AM ET",    exit:"2:00–3:00 PM ET", cautions:["Avoid last hour"] },
-  2: { entry:"10:00–10:45 AM ET",   exit:"1:00–2:00 PM ET", cautions:["Chop mid-session"] },
-  3: { entry:"9:45–10:30 AM ET",    exit:"3:00–4:00 PM ET", cautions:["Fade the pop"] },
-  4: { entry:"10:30–11:30 AM ET",   exit:"2:30–3:30 PM ET", cautions:["Lunch drift"] },
-  5: { entry:"9:30–10:00 AM ET",    exit:"11:30 AM–12:30 PM", cautions:["Wide stops mandatory"] },
-  6: { entry:"11:00 AM–12:00 PM",   exit:"2:00–3:00 PM ET", cautions:["Slow tape"] },
-  7: { entry:"9:30–10:15 AM ET",    exit:"1:30–2:30 PM ET", cautions:["Fade extremes, don't chase"] },
-  8: { entry:"9:30–10:00 AM ET",    exit:"3:30–4:00 PM ET", cautions:["High volume = real moves"] },
-  9: { entry:"10:00–11:00 AM ET",   exit:"3:00–4:00 PM ET", cautions:["Reversal risk near close"] },
-  11:{ entry:"9:30–9:45 AM ET",     exit:"Trail — volatile", cautions:["Emotional whipsaw"] },
-  22:{ entry:"10:00–11:00 AM ET",   exit:"Hold trend",       cautions:["Size up on confirmation"] },
-  33:{ entry:"Stand aside AM",      exit:"Fade the blow-off PM", cautions:["Crowd euphoria — reverse"] },
+  1: { entry: "9:30–10:15 AM ET", exit: "2:00–3:00 PM ET", cautions: ["Avoid last hour"] },
+  2: { entry: "10:00–10:45 AM ET", exit: "1:00–2:00 PM ET", cautions: ["Chop mid-session"] },
+  3: { entry: "9:45–10:30 AM ET", exit: "3:00–4:00 PM ET", cautions: ["Fade the pop"] },
+  4: { entry: "10:30–11:30 AM ET", exit: "2:30–3:30 PM ET", cautions: ["Lunch drift"] },
+  5: { entry: "9:30–10:00 AM ET", exit: "11:30 AM–12:30 PM", cautions: ["Wide stops mandatory"] },
+  6: { entry: "11:00 AM–12:00 PM", exit: "2:00–3:00 PM ET", cautions: ["Slow tape"] },
+  7: { entry: "9:30–10:15 AM ET", exit: "1:30–2:30 PM ET", cautions: ["Fade extremes, don't chase"] },
+  8: { entry: "9:30–10:00 AM ET", exit: "3:30–4:00 PM ET", cautions: ["High volume = real moves"] },
+  9: { entry: "10:00–11:00 AM ET", exit: "3:00–4:00 PM ET", cautions: ["Reversal risk near close"] },
+  11: { entry: "9:30–9:45 AM ET", exit: "Trail — volatile", cautions: ["Emotional whipsaw"] },
+  22: { entry: "10:00–11:00 AM ET", exit: "Hold trend", cautions: ["Size up on confirmation"] },
+  33: { entry: "Stand aside AM", exit: "Fade the blow-off PM", cautions: ["Crowd euphoria — reverse"] },
 };
 
 // ─── Main reading ───────────────────────────────────────────────────────────
 export interface MarketCodeReading {
   compatibilityParts: { day: number; month: number; sky: number };
-  date: string;                 // YYYY-MM-DD
+  date: string; // YYYY-MM-DD
   entity: TradingEntity;
 
   // 1. Numerology
@@ -180,7 +357,7 @@ export interface MarketCodeReading {
   universalMonth: number;
   universalDay: number;
   universalDayRaw: number;
-  masterDay: 11|22|33|null;
+  masterDay: 11 | 22 | 33 | null;
   karmicDay: boolean;
   dayMood: string;
   dayCharacter: string;
@@ -188,11 +365,11 @@ export interface MarketCodeReading {
   // Entity signature
   entityLifepath: number;
   entityNameNumber: number;
-  resonance: boolean;           // day # = lifepath or name #
+  resonance: boolean; // day # = lifepath or name #
 
   // 2. Lunar
   lunarPhase: string;
-  lunarBias: "LONG"|"SHORT"|"NEUTRAL";
+  lunarBias: "LONG" | "SHORT" | "NEUTRAL";
   moonSign: string;
   sunSign: string;
   sectorSpotlight: string;
@@ -200,25 +377,25 @@ export interface MarketCodeReading {
 
   // 3. Chinese pillars
   chinesePillars: { year: string; month: string; hour: string };
-  entityElement: string;         // element of entity founding year
-  dayElement: string;            // element of day (Universal Day mapped to year-stem element)
-  elementSupport: "generates"|"controls"|"same"|"neutral";
+  entityElement: string; // element of entity founding year
+  dayElement: string; // element of day (Universal Day mapped to year-stem element)
+  elementSupport: "generates" | "controls" | "same" | "neutral";
 
   // Vetoes
   mercuryRetro: boolean;
   eclipseWindow: boolean;
 
   // Direction + confluence
-  candidateDirection: "LONG"|"SHORT"|"STAND ASIDE";
+  candidateDirection: "LONG" | "SHORT" | "STAND ASIDE";
   checks: ConfluenceCheck[];
-  score: number;                 // 0..7
+  score: number; // 0..7
   cuePercent: number;
   cueBand: string;
   callPct: number;
   call: "UP" | "DOWN" | "FLAT";
   callNote: string;
   vetoes: string[];
-  action: "NO TRADE"|"HALF SIZE"|"FULL SIZE";
+  action: "NO TRADE" | "HALF SIZE" | "FULL SIZE";
 
   // Timing
   entryWindow: string;
@@ -230,10 +407,12 @@ export interface MarketCodeReading {
 
 export function calcMarketCode(
   entity: TradingEntity,
-  month: number, day: number, year: number,
+  month: number,
+  day: number,
+  year: number,
   weights: { day: number; month: number; sky: number } = { day: 1, month: 1, sky: 1 },
 ): MarketCodeReading {
-  const dateISO = `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+  const dateISO = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   const dateStr = dateISO;
 
   // Numerology
@@ -257,7 +436,7 @@ export function calcMarketCode(
   const sectorMatch = !!entity.sector && (ms === entity.sector || ss === entity.sector);
 
   // Chinese pillars — use noon UTC as scoring anchor
-  const noonISO = new Date(Date.UTC(year, month-1, day, 12)).toISOString();
+  const noonISO = new Date(Date.UTC(year, month - 1, day, 12)).toISOString();
   const pillars = {
     year: chineseYear(year, month, day),
     month: chineseMonth(month, day),
@@ -309,9 +488,11 @@ export function calcMarketCode(
     passed: false,
     note: "manual ephemeris check — v1 defaults to false",
   });
-  const seasonalTurns = ["03-20","06-21","09-22","12-21"];
+  const seasonalTurns = ["03-20", "06-21", "09-22", "12-21"];
   const md = dateISO.slice(5);
-  const gann = seasonalTurns.some(t => Math.abs(new Date(`${year}-${t}`).getTime() - new Date(dateISO).getTime()) <= 86400000);
+  const gann = seasonalTurns.some(
+    (t) => Math.abs(new Date(`${year}-${t}`).getTime() - new Date(dateISO).getTime()) <= 86400000,
+  );
   checks.push({
     label: "Gann anniversary / cardinal ±1d",
     passed: gann,
@@ -323,7 +504,7 @@ export function calcMarketCode(
     note: `day ${dayElement} ${elementSupport} entity ${entityElement}`,
   });
 
-  let score = checks.filter(c => c.passed).length;
+  let score = checks.filter((c) => c.passed).length;
   const cuePercent = cueDayPercent(year, month, day);
   const cueBand = cueDayBand(cuePercent);
   const born = chartLifePath(ay, am, ad);
@@ -344,9 +525,18 @@ export function calcMarketCode(
   });
   const dayLayer = fit.numbers.find((n) => n.name === "Day");
   const layer = (pct: number | null, rel?: string) => pct ?? (rel === "enemy" ? 10 : rel === "friend" ? 80 : 60);
-  const compatibilityParts = { day: layer(dayLayer?.pct ?? null, dayLayer?.rel), month: fit.month ?? 60, sky: fit.sky ?? 60 };
+  const compatibilityParts = {
+    day: layer(dayLayer?.pct ?? null, dayLayer?.rel),
+    month: fit.month ?? 60,
+    sky: fit.sky ?? 60,
+  };
   const totalWeight = weights.day + weights.month + weights.sky;
-  const callPct = Math.round((compatibilityParts.day * weights.day + compatibilityParts.month * weights.month + compatibilityParts.sky * weights.sky) / (totalWeight || 3));
+  const callPct = Math.round(
+    (compatibilityParts.day * weights.day +
+      compatibilityParts.month * weights.month +
+      compatibilityParts.sky * weights.sky) /
+      (totalWeight || 3),
+  );
   const weak = dayLayer?.rel === "enemy" || fit.month <= 10 || fit.sky <= 10;
   const call: MarketCodeReading["call"] = weak || callPct <= 40 ? "DOWN" : callPct >= 63 ? "UP" : "FLAT";
   const callNote = `${entity.symbol} ${face} vs day ${dayLayer?.other ?? "—"} ${dayLayer?.rel ?? "neutral"}. ${chineseSign(ay)} with ${chineseMonthSign(month, day)} month ${fit.month}%, sun ${fit.sky}%.`;
@@ -368,39 +558,70 @@ export function calcMarketCode(
 
   const breakdown =
     `Date ${dateStr}\n` +
-    `Universal: Y${uy}·M${um}·D${ud.reduced} (raw ${ud.raw}${ud.master?` · MASTER ${ud.master}`:""}${ud.karmic?` · KARMIC`:""})\n` +
+    `Universal: Y${uy}·M${um}·D${ud.reduced} (raw ${ud.raw}${ud.master ? ` · MASTER ${ud.master}` : ""}${ud.karmic ? ` · KARMIC` : ""})\n` +
     `Day mood: ${mood.name} — ${mood.character} → ${mood.bias}\n` +
-    `Entity ${entity.symbol}: LP ${lp} · Name # ${nn} · ${entityElement} year${resonance?" · RESONANCE":""}\n` +
+    `Entity ${entity.symbol}: LP ${lp} · Name # ${nn} · ${entityElement} year${resonance ? " · RESONANCE" : ""}\n` +
     `Lunar: ${mp.phase} → ${lunarDir} · moon ${ms} · sun ${ss}\n` +
-    `Sector spotlight: ${spotlight}${sectorMatch?" · MATCH ✓":""}\n` +
+    `Sector spotlight: ${spotlight}${sectorMatch ? " · MATCH ✓" : ""}\n` +
     `Chinese pillars: Y-${pillars.year} · M-${pillars.month} · H-${pillars.hour}\n` +
     `Element: day ${dayElement} ${elementSupport} entity ${entityElement}\n` +
     `Mercury retro: ${mercuryRetro} · Eclipse: ${eclipseWindow}\n` +
-    `Direction: ${candidateDirection} · ${entity.symbol} today ${callPct}% ${call} · Your day ${cuePercent}% (${cueBand}) · Score: ${score}/7 · Vetoes: ${vetoes.length?vetoes.join("; "):"none"} → ${action}`;
+    `Direction: ${candidateDirection} · ${entity.symbol} today ${callPct}% ${call} · Your day ${cuePercent}% (${cueBand}) · Score: ${score}/7 · Vetoes: ${vetoes.length ? vetoes.join("; ") : "none"} → ${action}`;
 
   return {
-    date: dateStr, entity,
-    universalYear: uy, universalMonth: um, universalDay: ud.reduced, universalDayRaw: ud.raw,
-    masterDay: ud.master, karmicDay: ud.karmic,
-    dayMood: mood.name, dayCharacter: mood.character,
-    entityLifepath: lp, entityNameNumber: nn, resonance,
-    lunarPhase: mp.phase, lunarBias: lunarDir,
-    moonSign: ms, sunSign: ss, sectorSpotlight: spotlight, sectorMatch,
+    date: dateStr,
+    entity,
+    universalYear: uy,
+    universalMonth: um,
+    universalDay: ud.reduced,
+    universalDayRaw: ud.raw,
+    masterDay: ud.master,
+    karmicDay: ud.karmic,
+    dayMood: mood.name,
+    dayCharacter: mood.character,
+    entityLifepath: lp,
+    entityNameNumber: nn,
+    resonance,
+    lunarPhase: mp.phase,
+    lunarBias: lunarDir,
+    moonSign: ms,
+    sunSign: ss,
+    sectorSpotlight: spotlight,
+    sectorMatch,
     chinesePillars: pillars,
-    entityElement, dayElement, elementSupport,
-    mercuryRetro, eclipseWindow,
-    compatibilityParts, candidateDirection, checks, score, cuePercent, cueBand, callPct, call, callNote, vetoes, action,
-    entryWindow: win.entry, exitWindow: win.exit, cautionZones: win.cautions,
+    entityElement,
+    dayElement,
+    elementSupport,
+    mercuryRetro,
+    eclipseWindow,
+    compatibilityParts,
+    candidateDirection,
+    checks,
+    score,
+    cuePercent,
+    cueBand,
+    callPct,
+    call,
+    callNote,
+    vetoes,
+    action,
+    entryWindow: win.entry,
+    exitWindow: win.exit,
+    cautionZones: win.cautions,
     breakdown,
   };
 }
 
 // ─── Weekly ─────────────────────────────────────────────────────────────────
-export function calcWeek(entity: TradingEntity, startDate: Date, weights = { day: 1, month: 1, sky: 1 }): MarketCodeReading[] {
+export function calcWeek(
+  entity: TradingEntity,
+  startDate: Date,
+  weights = { day: 1, month: 1, sky: 1 },
+): MarketCodeReading[] {
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(startDate);
     d.setDate(d.getDate() + i);
-    return calcMarketCode(entity, d.getMonth()+1, d.getDate(), d.getFullYear(), weights);
+    return calcMarketCode(entity, d.getMonth() + 1, d.getDate(), d.getFullYear(), weights);
   });
 }
 

@@ -1,9 +1,19 @@
 // ESPN scoreboard integration with numerology-driven game-energy analysis.
-// Reweighted scoring uses the ShemUniverse compatibility matrix
 // (lifepath × lifepath), lunar bias, trine alignment, and name-number harmony.
 
 import { calcDateEnergy } from "./numerology";
-import { lifePath, foundingPath, nameNumber, compatPoints, compatTier, sameTrine, moonPhase, universalYear, chineseYear as czYear, westernSign } from "./sports-decode";
+import {
+  lifePath,
+  foundingPath,
+  nameNumber,
+  compatPoints,
+  compatTier,
+  sameTrine,
+  moonPhase,
+  universalYear,
+  chineseYear as czYear,
+  westernSign,
+} from "./sports-decode";
 import { getTeamMeta } from "./sports-data";
 import masterHistory from "./master-history.json";
 import { INTERNATIONAL_SOCCER_LEAGUES } from "./sports-international";
@@ -22,12 +32,18 @@ const CZ_ALLIES: string[][] = [
   ["Rabbit", "Goat", "Pig"],
 ];
 const CZ_CLASHES: Record<string, string> = {
-  Rat: "Horse", Horse: "Rat",
-  Ox: "Goat", Goat: "Ox",
-  Tiger: "Monkey", Monkey: "Tiger",
-  Rabbit: "Rooster", Rooster: "Rabbit",
-  Dragon: "Dog", Dog: "Dragon",
-  Snake: "Pig", Pig: "Snake",
+  Rat: "Horse",
+  Horse: "Rat",
+  Ox: "Goat",
+  Goat: "Ox",
+  Tiger: "Monkey",
+  Monkey: "Tiger",
+  Rabbit: "Rooster",
+  Rooster: "Rabbit",
+  Dragon: "Dog",
+  Dog: "Dragon",
+  Snake: "Pig",
+  Pig: "Snake",
 };
 function czRelation(a: string, b: string): "ally" | "clash" | "same" | "neutral" {
   if (!a || !b) return "neutral";
@@ -98,7 +114,6 @@ export interface ESPNPlayer {
   starRating?: number;
 }
 
-
 export interface TeamHarmonyResult {
   harmony: "CHEAT CODE" | "STRONG CODE" | "LEAN" | "FADE";
   score: number;
@@ -127,7 +142,6 @@ export interface GameEnergyResult {
   totalPickObject: BetPick;
 }
 
-
 interface LeagueConfig {
   label: string;
   espnPath: string;
@@ -135,10 +149,7 @@ interface LeagueConfig {
 }
 
 const internationalLeagueMap: Record<string, LeagueConfig> = Object.fromEntries(
-  INTERNATIONAL_SOCCER_LEAGUES.map(({ key, label, espnPath }) => [
-    key,
-    { label, espnPath, emoji: "🌍" },
-  ]),
+  INTERNATIONAL_SOCCER_LEAGUES.map(({ key, label, espnPath }) => [key, { label, espnPath, emoji: "🌍" }]),
 );
 
 const LEAGUE_MAP: Record<string, LeagueConfig> = {
@@ -197,7 +208,6 @@ interface ESPNCompetitor {
   probables?: ESPNProbable[];
 }
 
-
 interface ESPNCompetition {
   competitors: ESPNCompetitor[];
   notes?: { headline?: string; text?: string }[];
@@ -236,9 +246,14 @@ function eventFallsOn(iso: string | undefined, dates: string): boolean {
   const [start, end] = dates.split("-");
   const compact = (ymd: string) => ymd.replace(/-/g, "");
   const utc = compact(iso.slice(0, 10));
-  const et = compact(new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(dt));
+  const et = compact(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(dt),
+  );
   const hit = (ymd: string) => (end ? ymd >= start && ymd <= end : ymd === start);
   return hit(utc) || hit(et);
 }
@@ -304,26 +319,42 @@ export function clearESPNGamesCache(): void {
   scoreboardRequests.clear();
 }
 
-export async function fetchESPNGames(
-  league: string,
-  month: number,
-  day: number,
-  year: number,
-): Promise<ESPNGame[]> {
+export async function fetchESPNGames(league: string, month: number, day: number, year: number): Promise<ESPNGame[]> {
   const cfg = getLeagueInfo(league);
   if (!cfg.espnPath) return [];
 
   const date = `${year}-${pad(month)}-${pad(day)}`;
-  const archive = masterHistory.days.find(d => d.date === date);
+  const archive = masterHistory.days.find((d) => d.date === date);
   const archivedGames = archive
-    ? archive.games.filter(g => g.league === league).map(g => {
-      const scores = [...g.final.matchAll(/\d+/g)].map(m => m[0]);
-      const records = g.records.match(/\d+-\d+(?:-\d+)?/g) || [];
-      const time = g.time.match(/(\d+):(\d+)\s*(AM|PM)/);
-      const hour = time ? (+time[1] % 12) + (time[3] === "PM" ? 12 : 0) : 19;
-      const startTime = `${date}T${pad(hour)}:${time?.[2] || "00"}:00-05:00`;
-      return { id: g.id, league, eventName: `${g.away} at ${g.home}`, status: "post" as const, statusDetail: "Final · uploaded log", recordTiming: "pregame" as const, startTime, awayTeam: g.away, homeTeam: g.home, awayAbbr: "", homeAbbr: "", awayRecord: records[0] || "", homeRecord: records[1] || "", awayScore: scores[0] || "", homeScore: scores[1] || "", venue: g.venue, archivedOut:g.out, odds: {} };
-    })
+    ? archive.games
+        .filter((g) => g.league === league)
+        .map((g) => {
+          const scores = [...g.final.matchAll(/\d+/g)].map((m) => m[0]);
+          const records = g.records.match(/\d+-\d+(?:-\d+)?/g) || [];
+          const time = g.time.match(/(\d+):(\d+)\s*(AM|PM)/);
+          const hour = time ? (+time[1] % 12) + (time[3] === "PM" ? 12 : 0) : 19;
+          const startTime = `${date}T${pad(hour)}:${time?.[2] || "00"}:00-05:00`;
+          return {
+            id: g.id,
+            league,
+            eventName: `${g.away} at ${g.home}`,
+            status: "post" as const,
+            statusDetail: "Final · uploaded log",
+            recordTiming: "pregame" as const,
+            startTime,
+            awayTeam: g.away,
+            homeTeam: g.home,
+            awayAbbr: "",
+            homeAbbr: "",
+            awayRecord: records[0] || "",
+            homeRecord: records[1] || "",
+            awayScore: scores[0] || "",
+            homeScore: scores[1] || "",
+            venue: g.venue,
+            archivedOut: g.out,
+            odds: {},
+          };
+        })
     : [];
   // Uploaded history only covers selected leagues. Use it when it actually
   // has games for this league; otherwise continue to the live scoreboard.
@@ -357,22 +388,35 @@ export async function fetchESPNGames(
 
 /** UFC: each bout on the card becomes one "game"; red corner (order 1) = home. */
 function mapFights(ev: any): ESPNGame[] {
-  return (ev.competitions ?? []).map((c: any, i: number) => {
-    const sorted = [...(c.competitors ?? [])].sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0));
-    const [h, a] = sorted; if (!h || !a) return null;
-    const st = c.status?.type?.state ?? ev.status?.type?.state ?? "pre";
-    const rec = (x: any) => x.records?.find((r: any) => r.type === "total")?.summary ?? x.records?.[0]?.summary ?? "";
-    return {
-      id: String(c.id ?? `${ev.id}-${i}`), league: "UFC",
-      status: st === "in" ? "in" : st === "post" ? "post" : "pre",
-      statusDetail: `${c.type?.abbreviation ?? "Bout"} · ${ev.name ?? ""}`, startTime: c.date ?? ev.date,
-      homeTeam: h.athlete?.displayName ?? "Fighter A", homeTeamId: String(h.id), homeAbbr: h.athlete?.shortName ?? "", homeRecord: rec(h),
-      homeScore: st === "post" ? (h.winner ? "1" : "0") : "",
-      awayTeam: a.athlete?.displayName ?? "Fighter B", awayTeamId: String(a.id), awayAbbr: a.athlete?.shortName ?? "", awayRecord: rec(a),
-      awayScore: st === "post" ? (a.winner ? "1" : "0") : "",
-      venue: c.venue?.fullName ?? ev.venues?.[0]?.fullName, odds: {} as any,
-    } as ESPNGame;
-  }).filter(Boolean).reverse();
+  return (ev.competitions ?? [])
+    .map((c: any, i: number) => {
+      const sorted = [...(c.competitors ?? [])].sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0));
+      const [h, a] = sorted;
+      if (!h || !a) return null;
+      const st = c.status?.type?.state ?? ev.status?.type?.state ?? "pre";
+      const rec = (x: any) => x.records?.find((r: any) => r.type === "total")?.summary ?? x.records?.[0]?.summary ?? "";
+      return {
+        id: String(c.id ?? `${ev.id}-${i}`),
+        league: "UFC",
+        status: st === "in" ? "in" : st === "post" ? "post" : "pre",
+        statusDetail: `${c.type?.abbreviation ?? "Bout"} · ${ev.name ?? ""}`,
+        startTime: c.date ?? ev.date,
+        homeTeam: h.athlete?.displayName ?? "Fighter A",
+        homeTeamId: String(h.id),
+        homeAbbr: h.athlete?.shortName ?? "",
+        homeRecord: rec(h),
+        homeScore: st === "post" ? (h.winner ? "1" : "0") : "",
+        awayTeam: a.athlete?.displayName ?? "Fighter B",
+        awayTeamId: String(a.id),
+        awayAbbr: a.athlete?.shortName ?? "",
+        awayRecord: rec(a),
+        awayScore: st === "post" ? (a.winner ? "1" : "0") : "",
+        venue: c.venue?.fullName ?? ev.venues?.[0]?.fullName,
+        odds: {} as any,
+      } as ESPNGame;
+    })
+    .filter(Boolean)
+    .reverse();
 }
 
 /** UFC fighter birth date (YYYY-MM-DD) from ESPN's athlete endpoint. */
@@ -380,9 +424,12 @@ export async function fetchFighterDob(id?: string): Promise<string | undefined> 
   if (!id) return undefined;
   try {
     const r = await espnFetch(`https://site.web.api.espn.com/apis/common/v3/sports/mma/athletes/${id}`);
-    const d = await r.json(); const m = String(d?.athlete?.displayDOB ?? "").match(/(\d+)\/(\d+)\/(\d{4})/);
+    const d = await r.json();
+    const m = String(d?.athlete?.displayDOB ?? "").match(/(\d+)\/(\d+)\/(\d{4})/);
     return m ? `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : undefined;
-  } catch { return undefined; }
+  } catch {
+    return undefined;
+  }
 }
 
 function mapEvent(ev: ESPNEvent, league: string): ESPNGame | null {
@@ -393,12 +440,15 @@ function mapEvent(ev: ESPNEvent, league: string): ESPNGame | null {
   if (!home || !away) return null;
 
   const stateRaw = ev.status?.type?.state ?? "pre";
-  const state: "pre" | "in" | "post" =
-    stateRaw === "in" ? "in" : stateRaw === "post" ? "post" : "pre";
+  const state: "pre" | "in" | "post" = stateRaw === "in" ? "in" : stateRaw === "post" ? "post" : "pre";
 
   const odds = comp.odds?.[0];
-  const moneylineHome = odds?.moneyline?.home?.close?.odds ?? (odds?.homeTeamOdds?.moneyLine != null ? String(odds.homeTeamOdds.moneyLine) : "");
-  const moneylineAway = odds?.moneyline?.away?.close?.odds ?? (odds?.awayTeamOdds?.moneyLine != null ? String(odds.awayTeamOdds.moneyLine) : "");
+  const moneylineHome =
+    odds?.moneyline?.home?.close?.odds ??
+    (odds?.homeTeamOdds?.moneyLine != null ? String(odds.homeTeamOdds.moneyLine) : "");
+  const moneylineAway =
+    odds?.moneyline?.away?.close?.odds ??
+    (odds?.awayTeamOdds?.moneyLine != null ? String(odds.awayTeamOdds.moneyLine) : "");
   const spreadHome = odds?.pointSpread?.home?.close?.line ?? odds?.details ?? "";
   const spreadAway = odds?.pointSpread?.away?.close?.line ?? "";
   const overUnder = odds?.overUnder != null ? String(odds.overUnder) : "";
@@ -479,7 +529,9 @@ export interface FanDuelContentPage {
   };
 }
 
-function fdAmerican(runner: { winRunnerOdds?: { americanDisplayOdds?: { americanOdds?: string | number } } } | undefined) {
+function fdAmerican(
+  runner: { winRunnerOdds?: { americanDisplayOdds?: { americanOdds?: string | number } } } | undefined,
+) {
   const n = runner?.winRunnerOdds?.americanDisplayOdds?.americanOdds;
   return n == null ? "" : String(n);
 }
@@ -487,9 +539,11 @@ function fdAmerican(runner: { winRunnerOdds?: { americanDisplayOdds?: { american
 async function fetchFanDuelPage(page: string | undefined): Promise<FanDuelContentPage | null> {
   if (!page) return null;
   try {
-    const res = await espnFetch(`https://sbapi.nj.sportsbook.fanduel.com/api/content-managed-page?page=CUSTOM&customPageId=${page}&_ak=FhMFpcPWXMeyZxOx`);
+    const res = await espnFetch(
+      `https://sbapi.nj.sportsbook.fanduel.com/api/content-managed-page?page=CUSTOM&customPageId=${page}&_ak=FhMFpcPWXMeyZxOx`,
+    );
     if (!res.ok) return null;
-    return await res.json() as FanDuelContentPage;
+    return (await res.json()) as FanDuelContentPage;
   } catch {
     return null;
   }
@@ -501,13 +555,17 @@ export async function fetchFanDuelBoard(league: string): Promise<Record<string, 
     const data = await fetchFanDuelPage(GAME_FD_PAGE[league]);
     if (!data) return {};
     const markets = Object.values(data.attachments?.markets ?? {});
-    const byEvent = new Map<string, { ml?: typeof markets[0]; spread?: typeof markets[0]; total?: typeof markets[0] }>();
+    const byEvent = new Map<
+      string,
+      { ml?: (typeof markets)[0]; spread?: (typeof markets)[0]; total?: (typeof markets)[0] }
+    >();
     for (const m of markets) {
       const id = String(m.eventId ?? "");
       const row = byEvent.get(id) ?? {};
       if (m.marketName === "Moneyline") row.ml = m;
       else if (m.marketName === "Spread" || m.marketName === "Puck Line" || m.marketName === "Run Line") row.spread = m;
-      else if (m.marketName === "Total Points" || m.marketName === "Total Goals" || m.marketName === "Total Runs") row.total = m;
+      else if (m.marketName === "Total Points" || m.marketName === "Total Goals" || m.marketName === "Total Runs")
+        row.total = m;
       byEvent.set(id, row);
     }
     const out: Record<string, OddsBlock> = {};
@@ -521,7 +579,8 @@ export async function fetchFanDuelBoard(league: string): Promise<Record<string, 
         const h = r.handicap > 0 ? `+${r.handicap}` : String(r.handicap);
         return h;
       };
-      const totalRunner = row.total?.runners?.find((r) => (r.runnerName ?? "").toLowerCase().includes("over")) ?? row.total?.runners?.[0];
+      const totalRunner =
+        row.total?.runners?.find((r) => (r.runnerName ?? "").toLowerCase().includes("over")) ?? row.total?.runners?.[0];
       const block: OddsBlock = {
         book: "FanDuel",
         moneylineAway: "",
@@ -530,8 +589,16 @@ export async function fetchFanDuelBoard(league: string): Promise<Record<string, 
       };
       const key = names.slice().sort().join("|");
       out[key] = block;
-      out[runners[0].runnerName] = { ...block, moneylineHome: fdAmerican(runners[0]), spreadHome: line(runners[0].runnerName, row.spread) };
-      out[runners[1].runnerName] = { ...block, moneylineHome: fdAmerican(runners[1]), spreadHome: line(runners[1].runnerName, row.spread) };
+      out[runners[0].runnerName] = {
+        ...block,
+        moneylineHome: fdAmerican(runners[0]),
+        spreadHome: line(runners[0].runnerName, row.spread),
+      };
+      out[runners[1].runnerName] = {
+        ...block,
+        moneylineHome: fdAmerican(runners[1]),
+        spreadHome: line(runners[1].runnerName, row.spread),
+      };
       out[key] = {
         book: "FanDuel",
         moneylineAway: fdAmerican(runners.find((r) => r.runnerName === names[0])),
@@ -554,12 +621,21 @@ export async function fetchOuts(league: string): Promise<Record<string, string[]
   try {
     const res = await espnFetch(`https://site.api.espn.com/apis/site/v2/sports/${cfg.espnPath}/injuries`);
     if (!res.ok) return {};
-    const data = await res.json() as { injuries?: { displayName?: string; team?: { displayName?: string }; injuries?: { status?: string; athlete?: { displayName?: string } }[] }[] };
+    const data = (await res.json()) as {
+      injuries?: {
+        displayName?: string;
+        team?: { displayName?: string };
+        injuries?: { status?: string; athlete?: { displayName?: string } }[];
+      }[];
+    };
     const out: Record<string, string[]> = {};
     for (const team of data.injuries ?? []) {
       const name = team.displayName || team.team?.displayName;
       if (!name) continue;
-      const rows = (team.injuries ?? []).filter((p) => p.status === "Out" || p.status === "Doubtful").map((p) => p.athlete?.displayName).filter(Boolean) as string[];
+      const rows = (team.injuries ?? [])
+        .filter((p) => p.status === "Out" || p.status === "Doubtful")
+        .map((p) => p.athlete?.displayName)
+        .filter(Boolean) as string[];
       if (rows.length) out[name] = rows;
     }
     return out;
@@ -617,9 +693,8 @@ export async function fetchTeamRoster(league: string, teamId: string): Promise<E
   }
 }
 
-
 // ─── Reweighted team harmony ────────────────────────────────────────────────
-// Uses the ShemUniverse compatibility matrix on team-founded lifepath vs the
+// Uses the compatibility matrix on team-founded lifepath vs the
 // game-day lifepath, plus name-number compat, trine match, and self-bonus.
 // Returns a 0–100 raw score per side that is then nudged by the lunar bias.
 
@@ -663,7 +738,9 @@ function scoreTeam(
   if (teamLP) {
     const upts = Math.round(compatPoints(teamLP, ctx.uniYear) * 0.4);
     score += upts;
-    breakdown.push(`Univ-Yr ${ctx.uniYear}↔${teamLP} ${compatTier(teamLP, ctx.uniYear)} ${upts >= 0 ? "+" : ""}${upts}`);
+    breakdown.push(
+      `Univ-Yr ${ctx.uniYear}↔${teamLP} ${compatTier(teamLP, ctx.uniYear)} ${upts >= 0 ? "+" : ""}${upts}`,
+    );
   }
 
   // 4) Trine alignment between team LP and day LP
@@ -675,23 +752,39 @@ function scoreTeam(
   // 5) Chinese zodiac year vs day-year
   if (teamCZ && ctx.dayCZYear) {
     const rel = czRelation(teamCZ, ctx.dayCZYear);
-    if (rel === "same")        { score += 8;  breakdown.push(`CZ same (${teamCZ}) +8`); }
-    else if (rel === "ally")   { score += 10; breakdown.push(`CZ ally ${teamCZ}↔${ctx.dayCZYear} +10`); }
-    else if (rel === "clash")  { score -= 12; breakdown.push(`CZ clash ${teamCZ}↔${ctx.dayCZYear} -12`); }
+    if (rel === "same") {
+      score += 8;
+      breakdown.push(`CZ same (${teamCZ}) +8`);
+    } else if (rel === "ally") {
+      score += 10;
+      breakdown.push(`CZ ally ${teamCZ}↔${ctx.dayCZYear} +10`);
+    } else if (rel === "clash") {
+      score -= 12;
+      breakdown.push(`CZ clash ${teamCZ}↔${ctx.dayCZYear} -12`);
+    }
   }
 
   // 6) Western element harmony (Fire↔Air, Earth↔Water)
   if (teamWest && ctx.dayWestElement && ELEMENT_FRIENDS[teamWest]?.includes(ctx.dayWestElement)) {
-    score += 5; breakdown.push(`Element ${teamWest}↔${ctx.dayWestElement} +5`);
+    score += 5;
+    breakdown.push(`Element ${teamWest}↔${ctx.dayWestElement} +5`);
   }
 
   // 7) Home boost
-  if (ctx.isHome) { score += 4; breakdown.push("Home +4"); }
+  if (ctx.isHome) {
+    score += 4;
+    breakdown.push("Home +4");
+  }
 
   // 8) Lunar phase nudge — supports favorites OR underdogs per phase
   const lunarSupports = ctx.lunarFavorsFavorites ? ctx.isFavorite : !ctx.isFavorite;
-  if (lunarSupports) { score += 12; breakdown.push("Lunar phase +12"); }
-  else               { score -= 6;  breakdown.push("Lunar phase -6"); }
+  if (lunarSupports) {
+    score += 12;
+    breakdown.push("Lunar phase +12");
+  } else {
+    score -= 6;
+    breakdown.push("Lunar phase -6");
+  }
 
   // 9) Mirror compatibility nudge (asymmetric matrix)
   if (teamLP) {
@@ -703,20 +796,15 @@ function scoreTeam(
   score = Math.max(5, Math.min(99, score));
 
   let harmony: TeamHarmonyResult["harmony"];
-  if (score >= 82)      harmony = "CHEAT CODE";
+  if (score >= 82) harmony = "CHEAT CODE";
   else if (score >= 68) harmony = "STRONG CODE";
   else if (score >= 52) harmony = "LEAN";
-  else                  harmony = "FADE";
+  else harmony = "FADE";
 
   return { harmony, score, imprint: teamLP || teamNN, breakdown };
 }
 
-export function analyzeGameEnergy(
-  game: ESPNGame,
-  month: number,
-  day: number,
-  year: number,
-): GameEnergyResult {
+export function analyzeGameEnergy(game: ESPNGame, month: number, day: number, year: number): GameEnergyResult {
   const date = calcDateEnergy(month, day, year);
   const dayLP = lifePath(year, month, day).reduced;
   const dayE = date.reduced;
@@ -745,9 +833,7 @@ export function analyzeGameEnergy(
   const winnerAbbr = predictedWinner === "home" ? game.homeAbbr : game.awayAbbr;
   const overUnder = game.odds.overUnder || "";
 
-  const moneylineOdds = predictedWinner === "home"
-    ? game.odds.moneylineHome
-    : game.odds.moneylineAway;
+  const moneylineOdds = predictedWinner === "home" ? game.odds.moneylineHome : game.odds.moneylineAway;
   const mlNum = Number(moneylineOdds);
 
   const betCard: BetPick = {
@@ -763,7 +849,7 @@ export function analyzeGameEnergy(
   };
 
   const ouNum = Number(overUnder);
-  const totalLean = (home.imprint + away.imprint) >= 10 ? "OVER" : "UNDER";
+  const totalLean = home.imprint + away.imprint >= 10 ? "OVER" : "UNDER";
   const totalPickObject: BetPick = {
     side: overUnder ? `${totalLean} ${overUnder}` : "No total posted",
     reason: `Combined imprint ${home.imprint + away.imprint}`,
@@ -786,4 +872,3 @@ export function analyzeGameEnergy(
     totalPickObject,
   };
 }
-
