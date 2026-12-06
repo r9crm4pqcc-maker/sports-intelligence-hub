@@ -21,6 +21,11 @@ import {
 } from "@/lib/sports-desk";
 import { FullDecode, computeFullDecode, parseDob } from "./FullDecode";
 import { getTeamMeta } from "@/lib/sports-data";
+import { MonteCarloPanel } from "./monte-carlo-panel";
+import type { MonteCarloStats } from "@/lib/monte-carlo";
+import { espnFetch, getLeagueInfo } from "@/lib/espn";
+import { parseConfirmedStarters, type MatchupStarters, type StarterSummary } from "@/lib/espn-lineups";
+import { fetchRotoWireGoaliesForEvent } from "@/lib/rotowire-nhl";
 
 const SPORTS = [
   { id: "NBA", label: "NBA", leagues: ["NBA"] },
@@ -455,6 +460,24 @@ function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row
   const drifted = Boolean(snapshot && snapshot.fingerprint !== row.fingerprint && row.game.status !== "pre");
   const [note, setNote] = useState(snapshot?.note ?? "");
   useEffect(() => setNote(snapshot?.note ?? ""), [snapshot?.note, snapshot?.id]);
+  const [starters, setStarters] = useState<MatchupStarters | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStarters(null);
+    const cfg = getLeagueInfo(row.game.league);
+    const summaryUrl = `https://site.api.espn.com/apis/site/v2/sports/${cfg.espnPath}/summary?event=${encodeURIComponent(row.game.id)}`;
+    Promise.all([
+      espnFetch(summaryUrl).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      row.game.league === "NHL"
+        ? fetchRotoWireGoaliesForEvent({ gameDate: row.game.startTime, statusState: row.game.status, awayAbbr: row.game.awayAbbr, homeAbbr: row.game.homeAbbr }).catch(() => null)
+        : Promise.resolve(null),
+    ]).then(([summary, goalies]) => {
+      if (cancelled) return;
+      setStarters(parseConfirmedStarters(summary, row.game.league, row.game.homeTeamId, row.game.awayTeamId, goalies));
+    });
+    return () => { cancelled = true; };
+  }, [row.game.id, row.game.league, row.game.startTime, row.game.status, row.game.homeTeamId, row.game.awayTeamId, row.game.homeAbbr, row.game.awayAbbr]);
 
   const start = row.game.startTime ? new Date(row.game.startTime) : new Date();
   const gameDate = centralDateParts(start);
@@ -466,6 +489,32 @@ function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row
   const homeMeta = getTeamMeta(row.game.homeTeam);
   const tri = (d?: readonly number[]) => (d ? [d[0], d[1], d[2]] as [number, number, number] : undefined);
   const input = buildSportsInput(row.game, year, month, day, row.game.league, catalog, null, {}, {}, "learned", false);
+  const voteResult = useMemo(() => {
+    try { return runVotes(input); } catch { return { votes: [], home: read.pick === "home" ? 1 : 0, away: read.pick === "away" ? 1 : 0 }; }
+  }, [input, read.pick]);
+  const simStats = useMemo<MonteCarloStats>(() => {
+    const parseRate = (rec?: string) => {
+      const m = rec?.match(/(\d+)\s*-\s*(\d+)/);
+      if (!m) return null;
+      const w = Number(m[1]), g = w + Number(m[2]);
+      return g ? w / g : null;
+    };
+    const parseImplied = (ml?: string) => {
+      const n = Number(String(ml ?? "").replace(/[^\d.+-]/g, ""));
+      if (!Number.isFinite(n) || n === 0) return null;
+      return n > 0 ? 100 / (n + 100) : -n / (-n + 100);
+    };
+    return {
+      homeWinRate: parseRate(row.game.homeRecord),
+      awayWinRate: parseRate(row.game.awayRecord),
+      neutralSite: row.game.neutralSite ?? false,
+      league: row.game.league,
+      homeOuts: row.homeOuts.length,
+      awayOuts: row.awayOuts.length,
+      homeImplied: parseImplied(row.game.odds.moneylineHome),
+      awayImplied: parseImplied(row.game.odds.moneylineAway),
+    };
+  }, [row.game, row.homeOuts.length, row.awayOuts.length]);
   const peopleOf = (side: "home" | "away") => (input[side].people ?? []).map(p => ({
     kind: "player" as const, side, name: p.name, role: p.role, date: parseDob(p.dob), jersey: p.jersey,
   }));
@@ -484,8 +533,8 @@ function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row
       {snapshot?.updatedBecause ? <p className="flex items-start gap-2 rounded-xl border border-primary/40 bg-card px-4 py-3 text-sm text-foreground"><AlertTriangle size={16} className="mt-0.5 shrink-0 text-primary" />{snapshot.updatedBecause}</p> : null}
       {drifted ? <p className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-card px-4 py-3 text-sm text-foreground"><AlertTriangle size={16} className="mt-0.5 shrink-0 text-destructive" />The lineup or start time changed after this read was locked. The saved call is not rewritten.</p> : null}
       <div className="grid gap-3 md:grid-cols-2">
-        <TeamCard name={row.game.awayTeam} abbr={row.game.awayAbbr} record={row.game.awayRecord} score={row.game.status === "in" || row.game.status === "post" ? row.game.awayScore : ""} logo={row.game.awayLogo} leaders={row.game.awayLeaders ?? []} outs={row.awayOuts} favorite={desk.favorites.includes(row.game.awayTeam)} onStar={() => onStar(row.game.awayTeam)} />
-        <TeamCard name={row.game.homeTeam} abbr={row.game.homeAbbr} record={row.game.homeRecord} score={row.game.status === "in" || row.game.status === "post" ? row.game.homeScore : ""} logo={row.game.homeLogo} leaders={row.game.homeLeaders ?? []} outs={row.homeOuts} favorite={desk.favorites.includes(row.game.homeTeam)} onStar={() => onStar(row.game.homeTeam)} />
+        <TeamCard name={row.game.awayTeam} abbr={row.game.awayAbbr} record={row.game.awayRecord} score={row.game.status === "in" || row.game.status === "post" ? row.game.awayScore : ""} logo={row.game.awayLogo} leaders={row.game.awayLeaders ?? []} outs={row.awayOuts} starter={starters?.away} favorite={desk.favorites.includes(row.game.awayTeam)} onStar={() => onStar(row.game.awayTeam)} />
+        <TeamCard name={row.game.homeTeam} abbr={row.game.homeAbbr} record={row.game.homeRecord} score={row.game.status === "in" || row.game.status === "post" ? row.game.homeScore : ""} logo={row.game.homeLogo} leaders={row.game.homeLeaders ?? []} outs={row.homeOuts} starter={starters?.home} favorite={desk.favorites.includes(row.game.homeTeam)} onStar={() => onStar(row.game.homeTeam)} />
       </div>
       <div className="grid gap-2 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground sm:grid-cols-3">
         <p className="flex items-center gap-2"><CalendarDays size={15} className="text-primary" />{kick(row.game.startTime)}</p>
@@ -495,6 +544,7 @@ function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row
       <div className={`rounded-2xl border px-4 py-4 ${read.avoid ? "border-border bg-card" : "border-primary/40 bg-primary/10"}`}>
         <CallLines read={read} play={play} large />
       </div>
+      <MonteCarloPanel vote={voteResult} homeTeam={row.game.homeTeam} awayTeam={row.game.awayTeam} stats={simStats} />
       <section className="grid gap-3">
         {read.markets.filter((market) => market.grade !== "Pass").map((market) => {
           const ticket = market.grade === "Strong" || market.grade === "Play";
@@ -505,6 +555,7 @@ function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row
               <span className={`rounded-full px-2.5 py-1 text-xs font-bold uppercase ${read.avoid && market.featured ? gradeClass("Pass") : gradeClass(market.grade)}`}>{read.avoid && market.featured ? "Avoid" : market.grade}</span>
             </div>
             <h3 className="mt-2 font-display text-lg font-bold">{market.selection}</h3>
+            {market.market !== "moneyline" ? <p className="mt-0.5 text-xs font-semibold text-primary">Predicted winner: {read.pickName}</p> : null}
             <p className="mt-1 text-sm text-muted-foreground">{market.range}</p>
             <p className="mt-3 text-xs font-semibold text-foreground">Supports</p>
             <ul className="mt-1 space-y-1 text-xs text-muted-foreground">{market.supports.map((item) => <li key={item}>{item}</li>)}</ul>
@@ -539,7 +590,7 @@ function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row
   );
 }
 
-function TeamCard({ name, abbr, record, score, logo, leaders, outs, favorite, onStar }: { name: string; abbr: string; record: string; score: string; logo?: string; leaders: string[]; outs: string[]; favorite: boolean; onStar: () => void }) {
+function TeamCard({ name, abbr, record, score, logo, leaders, outs, starter, favorite, onStar }: { name: string; abbr: string; record: string; score: string; logo?: string; leaders: string[]; outs: string[]; starter?: StarterSummary; favorite: boolean; onStar: () => void }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
@@ -554,6 +605,15 @@ function TeamCard({ name, abbr, record, score, logo, leaders, outs, favorite, on
       </div>
       <p className="mt-3 text-xs font-semibold text-foreground">Listed players <span className="font-normal text-muted-foreground">· unconfirmed starters</span></p>
       <p className="mt-1 text-sm text-muted-foreground">{leaders.length ? leaders.join(", ") : "No probable players on this feed."}</p>
+      {starter ? (
+        <>
+          <p className="mt-3 text-xs font-semibold text-foreground">
+            {starter.role} <span className={`font-normal ${starter.status === "confirmed" ? "text-primary" : "text-muted-foreground"}`}>· {starter.status} ({starter.source})</span>
+          </p>
+          <p className="mt-1 text-sm text-foreground">{starter.name || "Not yet posted"}</p>
+          {starter.lineup?.length ? <p className="mt-1 text-xs text-muted-foreground">Starting XI: {starter.lineup.join(", ")}</p> : null}
+        </>
+      ) : null}
       <p className="mt-3 text-xs font-semibold text-foreground">Injury report <span className="font-normal text-muted-foreground">· provider list, not a confirmed inactive tag</span></p>
       <p className="mt-1 text-sm text-muted-foreground">{outs.length ? outs.join(", ") : "No outs or doubtful players listed."}</p>
     </div>

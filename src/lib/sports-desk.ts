@@ -117,7 +117,7 @@ const NFL_WEIGHTS = {
   gap15: 1.441,
   worstDay: 0, // caution only — does not flip a side
   homeField: 0.879,
-  personalDayFriend: -0.175,
+  personalDayFriend: 0.175,
   birthdateFit: 0,
 };
 
@@ -511,6 +511,26 @@ export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: str
   }
   const sideGap = gap == null ? null : pick === "home" ? gap : -gap;
   const sideSpread = spreadLine(game, pick);
+  const totalLine = num(game.odds.overUnder);
+  const udNum = vote?.universalDay?.reduced ?? null;
+  const domNum = vote?.dayOfMonth?.reduced ?? null;
+  const fastTempo = new Set([1, 3, 5, 33]);
+  const grindTempo = new Set([2, 4, 6, 22]);
+  const tempoScore = (udNum != null ? (fastTempo.has(udNum) ? 2 : grindTempo.has(udNum) ? -2 : 0) : 0)
+    + (domNum != null ? (fastTempo.has(domNum) ? 1 : grindTempo.has(domNum) ? -1 : 0) : 0);
+  const totalSide: "over" | "under" | "pass" = tempoScore >= 2 ? "over" : tempoScore <= -2 ? "under" : "pass";
+  const totalGrade: Grade = totalSide === "pass" ? "Pass" : Math.abs(tempoScore) >= 3 && totalLine != null ? "Play" : "Lean";
+  const totalSelection = totalSide === "pass"
+    ? "No total lean"
+    : totalLine != null
+      ? `${totalSide === "over" ? "Over" : "Under"} ${totalLine}`
+      : `Tempo leans ${totalSide === "over" ? "Over" : "Under"} (line not posted)`;
+  const totalRange = totalSide === "over"
+    ? `Fast/volatile day tempo (UD ${udNum ?? "—"} · Day ${domNum ?? "—"}) favors scoring.`
+    : totalSide === "under"
+      ? `Steady/grind day tempo (UD ${udNum ?? "—"} · Day ${domNum ?? "—"}) favors defense.`
+      : "Mixed day tempo — no total edge.";
+  const spreadGrade: Grade = sideSpread == null ? "Pass" : !avoid && grade === "Play" ? "Play" : "Lean";
   const why = lineWhy;
   const edge = sideGap ?? (pick === "home" ? 0.08 : -0.08);
   const form = factors.find((factor) => factor.key === "form");
@@ -537,21 +557,21 @@ export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: str
       market: "spread",
       selection: sideSpread == null ? "No spread posted" : `${pickName} ${fmtSpread(sideSpread)}`,
       side: sideSpread == null ? "pass" : pick,
-      grade: sideSpread == null ? "Pass" : "Lean",
+      grade: spreadGrade,
       featured: false,
-      range: sideSpread == null ? "No number on this feed." : "Lean. Not the call.",
+      range: sideSpread == null ? "No spread on this feed." : `Predicted winner: ${pickName}.`,
       supports: sideSpread == null ? ["No spread on this feed."] : supports,
       risks,
     },
     {
       market: "total",
-      selection: "No total lean",
-      side: "pass",
-      grade: "Pass",
+      selection: totalSelection,
+      side: totalSide,
+      grade: totalGrade,
       featured: false,
-      range: "No total case.",
-      supports: ["Total stays off the card."],
-      risks: ["A total does not say who wins."],
+      range: `${totalRange} Predicted winner: ${pickName}.`,
+      supports: totalSide === "pass" ? ["Total stays off the card."] : [totalRange, `Predicted winner: ${pickName}.`],
+      risks: ["Day tempo describes pace and mood, not a guaranteed final score."],
     },
   ];
   return {
