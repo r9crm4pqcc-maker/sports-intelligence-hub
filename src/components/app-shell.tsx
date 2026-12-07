@@ -64,7 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="text-[10px] font-mono text-muted-foreground">{new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
             </div>
             <div className="mt-2.5 pt-2.5 border-t border-border/80">
-              <p className="text-[9.5px] tracking-normal uppercase text-muted-foreground mt-0.5" data-testid="homage">#HOMAGE GG33 & CUE</p>
+              <p className="text-[9.5px] tracking-normal uppercase text-muted-foreground mt-0.5" data-testid="homage">#HOMAGE CUE</p>
             </div>
           </div>
         </div>

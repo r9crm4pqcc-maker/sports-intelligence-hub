@@ -1,3 +1,4 @@
+import { readNamedStorage } from "./named-storage";
 import { useSyncExternalStore } from "react";
 import { getTeamMeta, SPORTS_TEAM_GROUPS, TEAM_ALIASES, type DateTuple, type TeamMeta } from "./sports-data.ts";
 import { TEAM_COLORS } from "./sports-colors.ts";
@@ -56,7 +57,7 @@ export type CatalogSaveResult =
   | { ok: true; record: SportsCatalogRecord }
   | { ok: false; errors: string[] };
 
-const STORAGE_KEY = "shem-sports-catalog-v1";
+const STORAGE_KEY = "sauce-sports-catalog-v1";
 const listeners = new Set<() => void>();
 let catalogCache: SportsCatalogRecord[] | null = null;
 
@@ -217,7 +218,7 @@ const BASE_IDS = new Set(BASE_BY_ID.keys());
 function parseStoredCatalog(): SportsCatalogRecord[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readNamedStorage(STORAGE_KEY);
     if (!raw) return [];
     const value = JSON.parse(raw) as { version?: number; records?: SportsCatalogRecord[] };
     if (value.version !== 1 || !Array.isArray(value.records)) return [];

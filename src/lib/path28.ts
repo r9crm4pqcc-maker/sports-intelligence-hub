@@ -2,7 +2,7 @@
 
 import { calcUniversalDay, calcUniversalMonth } from "@/lib/numerology";
 import { sunSign } from "@/lib/life-studio";
-import { compat } from "@/lib/gg33";
+import { compat } from "@/lib/number-compatibility";
 import { chineseMonthSign, chineseSign, lifePath, numberRelation, secretRelation, signRelation, type Sign } from "@/lib/sign-core";
 
 export const PATH_28 = {

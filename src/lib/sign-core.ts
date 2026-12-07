@@ -1,5 +1,5 @@
 import { chineseSignFor } from "./chinese-new-year";
-import { compat } from "./gg33";
+import { compat } from "./number-compatibility";
 
 const MASTERS = new Set([11, 22, 33]);
 const sumDigits = (n: number) => String(Math.abs(n)).split("").reduce((a, d) => a + Number(d), 0);
