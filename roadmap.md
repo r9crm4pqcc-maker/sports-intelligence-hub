@@ -6,7 +6,7 @@
 - [x] Diagnose November 23 Bengals–Commanders miss, fix generalizable defects, and benchmark without outcome overrides
 - [x] Confirm MLB pitchers, NHL goalies and soccer XI/goalkeeper from posted lineups; show sourced status
 - [x] Add spread and total projections with a match winner on every market view
-- [ ] Verify live desktop/mobile flows, relevant tests, and commit
+- [x] Verify live desktop/mobile flows, relevant tests, and commit
 
 - [x] Remove sports full-name/gematria totals; keep first-letter and first-vowel ordinal reduction as seasoning
 - [x] Automate final-winner capture and order-only mismatch review without rewriting forecasts or adding weights (visible schedules and saved pending forecasts; resumes on reopen)

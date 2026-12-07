@@ -104,8 +104,3 @@ export function MonteCarloPanel({ vote, homeTeam, awayTeam, stats }: MonteCarloP
     </section>
   );
 }
-        </div>
-      )}
-    </div>
-  );
-}
