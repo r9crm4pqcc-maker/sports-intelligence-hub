@@ -1,3 +1,5 @@
+import type { MonteCarloResult } from "./monte-carlo";
+import type { SimulationInputs } from "./simulation-read";
 import type { ESPNGame, OddsBlock } from "./espn";
 import { compatStrength, decodeDate, westernSign } from "./sports-decode";
 import { learnedNumberRelation, type EntityProfile, type VoteResult } from "./vote-decode";
@@ -56,6 +58,8 @@ export type MarketCall = {
 };
 
 export type DeskRead = {
+  simulation?: MonteCarloResult;
+  simulationInput?: SimulationInputs;
   edge: number;
   pick: "home" | "away" | "pass";
   pickName: string;
@@ -104,7 +108,7 @@ export type DeskState = {
   calls: DeskSnapshot[];
 };
 
-const ENGINE = 34;
+const ENGINE = 35;
 
 const NFL_WEIGHTS = {
   teamRating: 4,
@@ -597,7 +601,7 @@ export function snapshotId(league: string, gameId: string) {
 function scorePair(game: ESPNGame) {
   const home = Number(game.homeScore);
   const away = Number(game.awayScore);
-  if (!Number.isFinite(home) || !Number.isFinite(away) || game.status !== "post") return null;
+  if (!game.homeScore.trim() || !game.awayScore.trim() || !Number.isFinite(home) || !Number.isFinite(away) || home < 0 || away < 0 || game.status !== "post") return null;
   return { home, away };
 }
 

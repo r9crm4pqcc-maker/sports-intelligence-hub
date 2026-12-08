@@ -35,8 +35,8 @@ use the editor.
 - The app shell renders inside ClientOnly in __root. Why: imported code reads localStorage during render.
 - ESPN/FanDuel and RotoWire feeds go through server routes under src/routes/api/sports-data. Why: browser cannot call those hosts directly (CORS).
 - tsconfig strict extras (noUncheckedIndexedAccess, exactOptionalPropertyTypes, etc.) are off. Why: imported code was written without them.
-- Sports picks resolve the first primary tier by signal presence, never counts or weights; conflicting primary signals are a pass and seasoning cannot decide. Why: order alone governs the sports system.
-- runVotes is the sole active sports scorer; Full Decode is display-only and legacy Story blending is disabled. Why: retired factors must not re-enter picks through summaries, props or replay.
+- Sports desk forecasts run exactly one million paired pure/combined trials in a serialized worker queue and show the combined result as the winner. Why: a separate scorer must not silently override the simulation.
+- runVotes supplies the symbolic input to the sports desk simulation; Full Decode remains display-only. Why: explanations must not secretly produce a second winner.
 - Uploaded knowledge documents are applied as app logic, not stored as article pages. Why: the user wants the knowledge active, not a reading library.
 - Planet transits come from astronomy-engine in src/lib/transits.ts (sidereal = tropical − Lahiri ayanamsa) and are display-only in the Western/Vedic "sky right now" cards; sports decode excludes them. Why: adds the requested transits without moving scored picks.
 - src/lib/nfl-season-2026.json holds exact app-captured NFL inputs with the user's own picks as labels; retain the labels independently of the scorer. Why: the user's picks are the ground truth for NFL reading.
@@ -56,5 +56,9 @@ use the editor.
 - Batch-ingest final scoreboard winners into account-scoped feedback, preserving manual settled corrections and original pregame forecasts; reviews never tune or change the fixed order. Why: concurrent cards must not lose outcomes or turn retrospective reads into forward accuracy.
 - Trading learning reads completed Nasdaq stock/ETF sessions and Coinbase UTC crypto sessions, fits shared compatibility parts, stores weights and first forecasts per user, and excludes partial sessions and late observations from forward accuracy. Why: measured results stay separate from replay fit; index proxies and crypto benchmarks are disclosed.
 
-- Sports signals use stable kept-rule IDs and ordered resolution across boards and props; legacy weight overrides are inert. Why: removed factors and tuning cannot re-enter predictions.
+- Preserve existing number compatibility values when renaming the shared compatibility module. Why: branding removal must not alter the user's rules.
 - Sports first-letter and first-vowel readings share a browser-safe ordinal digit-reduction helper across scorer and Full Decode; no full-name totals enter sports. Why: display and last-layer seasoning must use the same method.
+
+- Persist simulation inputs, evidence timestamps, starter status, seed and output with desk reads; never rewrite a completed forecast. Why: future miss analysis must distinguish pregame observations from reconstruction.
+- Derive recent statistics and score priors only from completed games before kickoff; missing or failed data remains excluded. Why: historical previews must not borrow future results or today's injuries.
+- Read renamed local-storage keys through unique legacy suffix matching without deleting older copies on failure. Why: source-name removal must preserve existing saves.

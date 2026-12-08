@@ -21,11 +21,14 @@ import {
 } from "@/lib/sports-desk";
 import { FullDecode, computeFullDecode, parseDob } from "./FullDecode";
 import { getTeamMeta } from "@/lib/sports-data";
-import { MonteCarloPanel } from "./monte-carlo-panel";
-import type { MonteCarloStats } from "@/lib/monte-carlo";
-import { espnFetch, getLeagueInfo } from "@/lib/espn";
-import { parseConfirmedStarters, type MatchupStarters, type StarterSummary } from "@/lib/espn-lineups";
-import { fetchRotoWireGoaliesForEvent } from "@/lib/rotowire-nhl";
+import { MonteCarloPanel, SimulationProbabilities } from "./monte-carlo-panel";
+import { simulateMatchup } from "@/lib/monte-carlo-queue";
+import { fetchSimulationEvidence } from "@/lib/sports-simulation-data";
+import { combinedSimulationRead } from "@/lib/simulation-read";
+import { getLearnedPeopleForTeam, normalizeSportsName } from "@/lib/sports-catalog";
+import type { VoteInput, VoteResult } from "@/lib/vote-decode";
+import { Button } from "@/components/ui/button";
+import { type StarterSummary } from "@/lib/espn-lineups";
 
 const SPORTS = [
   { id: "NBA", label: "NBA", leagues: ["NBA"] },
@@ -69,20 +72,24 @@ type SlateRow = {
   fingerprint: string;
   baseline: DeskRead;
   candidate: DeskRead;
+  input: VoteInput;
+  vote: VoteResult | null;
+  simulationError?: string;
 };
 
 function scoreGame(game: ESPNGame, year: number, month: number, day: number, league: string, catalog: ReturnType<typeof useSportsCatalog>, outs: Record<string, string[]>, injuryFeed: boolean, baseline: Weights, candidate: Weights, weightsSame: boolean): SlateRow {
   const homeOuts = outs[game.homeTeam] ?? [];
   const awayOuts = outs[game.awayTeam] ?? [];
+  const input = buildSportsInput(game, year, month, day, league, catalog, null, outs, {}, "learned", false);
   let vote = null;
   try {
-    vote = runVotes(buildSportsInput(game, year, month, day, league, catalog, null, outs, {}, "learned", false));
+    vote = runVotes(input);
   } catch {
     vote = null;
   }
   const baselineRead = buildRead(game, vote, homeOuts, awayOuts, injuryFeed, baseline);
   return {
-    game,
+    game, input, vote,
     homeOuts,
     awayOuts,
     fingerprint: slateFingerprint(game, homeOuts, awayOuts),
@@ -105,7 +112,8 @@ function Desk() {
   }, []);
   const date = params.get("date") || today;
   const sport = SPORTS.find((item) => item.id === params.get("sport")) ?? SPORTS[0];
-  const league = sport.leagues.includes(params.get("league") || "") ? params.get("league")! : sport.leagues[0];
+  const selectedLeague = params.get("league");
+  const league = selectedLeague && sport.leagues.includes(selectedLeague) ? selectedLeague : sport.leagues[0];
   const gameId = params.get("game");
   const favoritesOnly = params.get("favorites") === "1";
   const [desk, setDesk] = useState<DeskState>(emptyDesk);
@@ -209,9 +217,49 @@ function Desk() {
     };
   }, [games, outs, injuryFeed, catalog, date, league, desk.baseline.weights, desk.candidate.weights]);
 
+  const simulationRevision = rows.map(row => `${row.game.id}:${row.fingerprint}`).join("|");
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      for (const row of rows) {
+        if (cancelled) return;
+        if (row.baseline.simulation || row.simulationError) continue;
+        try {
+          const evidence = await fetchSimulationEvidence(row.game);
+          if (cancelled) return;
+          const input: VoteInput = { ...row.input, home: { ...row.input.home }, away: { ...row.input.away } };
+          for (const side of ["home", "away"] as const) {
+            const starter = evidence.starters[side];
+            const lineup = [...(starter.lineup ?? []), ...(starter.name ? [starter.name] : [])];
+            if (!lineup.length) continue;
+            const people = getLearnedPeopleForTeam(input[side].name, catalog);
+            const existing = (input[side].people ?? []).filter(person => !/^(quarterback|pitcher|goalie|goalkeeper|player)$/.test(person.role));
+            for (const name of [...new Set(lineup)]) {
+              const person = people.find(p => normalizeSportsName(p.name) === normalizeSportsName(name));
+              existing.push({ name, role: row.game.league === "NFL" ? "quarterback" : row.game.league === "MLB" ? "pitcher" : row.game.league === "NHL" ? "goalie" : "player",
+                ...(person?.date ? { dob: person.date } : {}), ...(person?.jersey ? { jersey: person.jersey } : {}),
+                lineupSourceUrl: evidence.sourceUrl, lineupSourceUpdated: `${starter.status} · ${evidence.observedAt}` });
+            }
+            input[side].people = existing;
+          }
+          const vote = runVotes(input);
+          const simulation = await simulateMatchup(vote, evidence.stats);
+          if (cancelled) return;
+          const read = combinedSimulationRead(row.game, row.baseline, simulation, input, vote, evidence);
+          const fingerprint = row.fingerprint + "|" + JSON.stringify({ stats: evidence.stats, starters: evidence.starters, votes: vote.votes });
+          setRows(current => current.map(item => item.game.id === row.game.id ? { ...item, input, vote, baseline: read, candidate: read, fingerprint } : item));
+        } catch {
+          if (!cancelled) setRows(current => current.map(item => item.game.id === row.game.id ? { ...item, simulationError: "Automatic simulation unavailable; the saved forecast is unchanged." } : item));
+        }
+      }
+    };
+    void run();
+    return () => { cancelled = true; };
+  }, [simulationRevision, catalog]);
+
   useEffect(() => {
     if (!ready || loading || !injuriesSettled) return;
-    setDesk((current) => reconcileDesk(current, league, date, rows));
+    setDesk((current) => reconcileDesk(current, league, date, rows.filter(row => row.baseline.simulation)));
   }, [ready, loading, injuriesSettled, league, date, rows]);
 
   const go = useCallback((updates: Record<string, string | null>) => {
@@ -233,7 +281,7 @@ function Desk() {
   }, []);
   const visible = (loading ? [] : games)
     .filter((game) => !favoritesOnly || desk.favorites.includes(game.homeTeam) || desk.favorites.includes(game.awayTeam))
-    .map((game) => ({ game, baseline: readFor(game.id)?.baseline }));
+    .map((game) => ({ game, baseline: readFor(game.id)?.baseline.simulation ? readFor(game.id)?.baseline : undefined }));
   const open = gameId ? readFor(gameId) : undefined;
   const selected = gameId ? games.find((game) => game.id === gameId) : undefined;
 
@@ -248,14 +296,14 @@ function Desk() {
       <header className="space-y-3 border-b border-border pb-5">
         <p className="text-xs font-bold uppercase tracking-wide text-primary">{date === today ? "Tonight" : "Slate"}</p>
         <h1 className="font-display text-3xl font-bold text-foreground sm:text-4xl">{date === today ? "Tonight's board" : "The board"}</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">One factor is a lean. Two factors agreeing is a play. A split is the only pass. Color, name, and players do not name the side.</p>
+        <p className="max-w-3xl text-sm text-muted-foreground">Numerology + pregame evidence</p>
       </header>
       <>
           <div className="chip-row" aria-label="Sport">
             {SPORTS.map((item) => (
-              <button key={item.id} type="button" aria-pressed={sport.id === item.id} onClick={() => go({ sport: item.id, league: item.leagues[0], game: null })} className={`min-h-11 rounded-full px-4 text-sm font-semibold ${sport.id === item.id ? "bg-foreground text-background" : "border border-border text-muted-foreground"}`}>
+              <Button variant="ghost" key={item.id} type="button" aria-pressed={sport.id === item.id} onClick={() => go({ sport: item.id, league: item.leagues[0], game: null })} className={`min-h-11 rounded-full px-4 text-sm font-semibold ${sport.id === item.id ? "bg-foreground text-background" : "border border-border text-muted-foreground"}`}>
                 {item.label}
-              </button>
+              </Button>
             ))}
           </div>
           <div className="flex flex-wrap items-end gap-3">
@@ -269,17 +317,17 @@ function Desk() {
             <label className="text-xs font-semibold text-muted-foreground">Date
               <input aria-label="Slate date" type="date" value={date} onChange={(event) => go({ date: event.target.value, game: null })} className="mt-1 block h-11 rounded-lg border border-border bg-card px-3 text-sm text-foreground [color-scheme:dark]" />
             </label>
-            <button type="button" onClick={() => go({ date: shift(date, 1), game: null })} className="min-h-11 rounded-lg border border-border px-3 text-sm text-foreground">Next day</button>
-            <button type="button" aria-pressed={favoritesOnly} onClick={() => go({ favorites: favoritesOnly ? null : "1" })} className={`min-h-11 rounded-lg px-3 text-sm font-semibold ${favoritesOnly ? "bg-primary text-primary-foreground" : "border border-border text-muted-foreground"}`}>My teams</button>
+            <Button variant="ghost" type="button" onClick={() => go({ date: shift(date, 1), game: null })} className="min-h-11 rounded-lg border border-border px-3 text-sm text-foreground">Next day</Button>
+            <Button variant="ghost" type="button" aria-pressed={favoritesOnly} onClick={() => go({ favorites: favoritesOnly ? null : "1" })} className={`min-h-11 rounded-lg px-3 text-sm font-semibold ${favoritesOnly ? "bg-primary text-primary-foreground" : "border border-border text-muted-foreground"}`}>My teams</Button>
           </div>
           <div className="chip-row">
             {Array.from({ length: 7 }, (_, index) => {
               const day = shift(today, index);
               const label = index === 0 ? "Today" : kick(`${day}T17:00:00Z`).split(",")[0];
               return (
-                <button key={day} type="button" aria-pressed={date === day} onClick={() => go({ date: day, game: null })} className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${date === day ? "bg-primary text-primary-foreground" : "border border-border text-muted-foreground"}`}>
+                <Button variant="ghost" key={day} type="button" aria-pressed={date === day} onClick={() => go({ date: day, game: null })} className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${date === day ? "bg-primary text-primary-foreground" : "border border-border text-muted-foreground"}`}>
                   {label}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -314,11 +362,11 @@ function Board({ loading, error, date, league, rows, favorites, snapshotFor, onO
   }, null);
   const graded = rows.filter((row) => row.baseline);
   const plays = graded.filter((row) => {
-    const grade = bestPlay(row.baseline!).grade;
+    const grade = row.baseline ? bestPlay(row.baseline).grade : "Pass";
     return grade === "Strong" || grade === "Play";
   }).length;
-  const leans = graded.filter((row) => !row.baseline!.avoid && bestPlay(row.baseline!).grade === "Lean").length;
-  const avoids = graded.filter((row) => row.baseline!.avoid).length;
+  const leans = graded.filter((row) => row.baseline && !row.baseline.avoid && bestPlay(row.baseline).grade === "Lean").length;
+  const avoids = graded.filter((row) => row.baseline?.avoid).length;
   return (
     <section className="space-y-4" aria-label={`${league} board`}>
       <div className="flex items-end justify-between gap-3">
@@ -330,7 +378,7 @@ function Board({ loading, error, date, league, rows, favorites, snapshotFor, onO
       {loading ? <p className="sr-only">Loading this slate.</p> : null}
       {loading ? <div className="grid gap-3 lg:grid-cols-2" aria-hidden="true">{[0, 1, 2, 3].map((item) => <div key={item} className="h-44 rounded-2xl border border-border bg-card" />)}</div> : null}
       {!loading && spotlight ? (
-        <button type="button" onClick={() => onOpen(spotlight.game.id)} className="w-full overflow-hidden rounded-2xl border border-primary/50 bg-card text-left">
+        <Button variant="ghost" type="button" onClick={() => onOpen(spotlight.game.id)} className="w-full overflow-hidden rounded-2xl border border-primary/50 bg-card text-left">
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
             <p className="text-xs font-bold uppercase tracking-wide text-primary">Tonight's play</p>
             <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold uppercase ${gradeClass(spotlight.play.grade)}`}>{spotlight.play.grade} · {marketLabel(spotlight.play.market)}</span>
@@ -343,7 +391,7 @@ function Board({ loading, error, date, league, rows, favorites, snapshotFor, onO
           <div className="border-t border-border bg-primary/10 px-4 py-4 sm:px-5">
             <CallLines read={spotlight.read} play={spotlight.play} large />
           </div>
-        </button>
+        </Button>
       ) : null}
       {!loading && !spotlight && rows.length ? <p className="rounded-2xl border border-border bg-card px-4 py-6 text-sm text-muted-foreground">{rows.some((row) => row.baseline) ? "No play on this slate. The leans are on the cards." : "Reading the slate."}</p> : null}
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
@@ -355,7 +403,7 @@ function Board({ loading, error, date, league, rows, favorites, snapshotFor, onO
             <GameCard
               key={row.game.id}
               game={row.game}
-              read={saved?.baseline.read ?? row.baseline}
+              read={saved?.baseline.read.simulation ? saved.baseline.read : row.baseline}
               locked={saved ? new Date(saved.capturedAt).toLocaleString() : ""}
               scoreline={saved?.result ? `${saved.result.awayScore}–${saved.result.homeScore}` : ""}
               awayOn={favorites.includes(row.game.awayTeam)}
@@ -374,13 +422,11 @@ function CallLines({ read, play, large, scoreline }: { read: DeskRead; play: { s
   return (
     <div className="space-y-2">
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-wide text-primary">Expected to win</p>
+        <p className="text-[11px] font-bold uppercase tracking-wide text-primary">Expected to win · Combined model</p>
         <p className={`font-display font-bold ${large ? "text-2xl" : "text-lg"}`}>{read.pickName}</p>
       </div>
-      <div>
-        <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Read</p>
-        <p className={`font-semibold text-foreground ${large ? "text-lg" : "text-sm"}`}>{play.selection}</p>
-      </div>
+      {play.selection !== read.pickName ? <p className="text-sm font-semibold text-foreground">{play.selection}</p> : null}
+      <SimulationProbabilities simulation={read.simulation} homeTeam={read.simulationInput?.input.home.name ?? "Home"} awayTeam={read.simulationInput?.input.away.name ?? "Away"} />
       {read.avoid ? <p className="text-sm font-semibold text-muted-foreground">Avoid this play. Too close to call. Leaned to win: {read.pickName}.</p> : null}
       {read.lean ? <p className="text-xs font-semibold text-primary">{read.lean}</p> : null}
       {scoreline ? <p className="text-xs text-muted-foreground">Saved {scoreline}</p> : null}
@@ -425,7 +471,7 @@ const GameCard = memo(function GameCard({ game, read, locked, scoreline, awayOn,
   return (
     <article className={`overflow-hidden rounded-2xl border bg-card ${play?.grade === "Strong" ? "border-primary/60" : "border-border"}`}>
       <div className="flex items-stretch">
-        <button type="button" onClick={() => onOpen(game.id)} className="min-w-0 flex-1 text-left">
+        <Button variant="ghost" type="button" onClick={() => onOpen(game.id)} className="min-w-0 flex-1 text-left">
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2">
             <p className="flex min-w-0 items-center gap-2 truncate text-xs font-semibold text-muted-foreground">
               {game.status === "in" ? <span className="live-pip" aria-hidden="true" /> : null}
@@ -440,7 +486,7 @@ const GameCard = memo(function GameCard({ game, read, locked, scoreline, awayOn,
           <div className={`border-t border-border px-4 py-3 ${hot && !read?.avoid ? "bg-primary/10" : ""}`}>
             {read && play ? <CallLines read={read} play={play} scoreline={scoreline} /> : <p className="text-sm text-muted-foreground">{locked ? `Locked ${locked}` : "Reading this matchup"}</p>}
           </div>
-        </button>
+        </Button>
         <div className="flex flex-col justify-center gap-1 border-l border-border px-2">
           <StarButton on={awayOn} label={game.awayTeam} onClick={() => onStar(game.awayTeam)} />
           <StarButton on={homeOn} label={game.homeTeam} onClick={() => onStar(game.homeTeam)} />
@@ -451,33 +497,16 @@ const GameCard = memo(function GameCard({ game, read, locked, scoreline, awayOn,
 });
 
 function StarButton({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
-  return <button type="button" aria-label={`${on ? "Unfavorite" : "Favorite"} ${label}`} aria-pressed={on} onClick={onClick} className={`grid h-11 w-11 place-items-center rounded-lg border ${on ? "border-primary text-primary" : "border-border text-muted-foreground"}`}><Star size={16} className={on ? "fill-current" : ""} /></button>;
+  return <Button variant="ghost" type="button" aria-label={`${on ? "Unfavorite" : "Favorite"} ${label}`} aria-pressed={on} onClick={onClick} className={`grid h-11 w-11 place-items-center rounded-lg border ${on ? "border-primary text-primary" : "border-border text-muted-foreground"}`}><Star size={16} className={on ? "fill-current" : ""} /></Button>;
 }
 
-function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row: { game: ESPNGame; baseline: DeskRead; homeOuts: string[]; awayOuts: string[]; fingerprint: string }; desk: DeskState; snapshot: ReturnType<DeskState["calls"]["find"]>; onBack: () => void; onStar: (team: string) => void; onSave: (note: string) => void; catalog: ReturnType<typeof useSportsCatalog> }) {
-  const read = snapshot?.baseline.read ?? row.baseline;
+function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row: SlateRow; desk: DeskState; snapshot: ReturnType<DeskState["calls"]["find"]>; onBack: () => void; onStar: (team: string) => void; onSave: (note: string) => void; catalog: ReturnType<typeof useSportsCatalog> }) {
+  const read = snapshot?.baseline.read.simulation ? snapshot.baseline.read : row.baseline;
   const play = bestPlay(read);
   const drifted = Boolean(snapshot && snapshot.fingerprint !== row.fingerprint && row.game.status !== "pre");
   const [note, setNote] = useState(snapshot?.note ?? "");
   useEffect(() => setNote(snapshot?.note ?? ""), [snapshot?.note, snapshot?.id]);
-  const [starters, setStarters] = useState<MatchupStarters | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    setStarters(null);
-    const cfg = getLeagueInfo(row.game.league);
-    const summaryUrl = `https://site.api.espn.com/apis/site/v2/sports/${cfg.espnPath}/summary?event=${encodeURIComponent(row.game.id)}`;
-    Promise.all([
-      espnFetch(summaryUrl).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      row.game.league === "NHL"
-        ? fetchRotoWireGoaliesForEvent({ gameDate: row.game.startTime, statusState: row.game.status, awayAbbr: row.game.awayAbbr, homeAbbr: row.game.homeAbbr }).catch(() => null)
-        : Promise.resolve(null),
-    ]).then(([summary, goalies]) => {
-      if (cancelled) return;
-      setStarters(parseConfirmedStarters(summary, row.game.league, row.game.homeTeamId, row.game.awayTeamId, goalies));
-    });
-    return () => { cancelled = true; };
-  }, [row.game.id, row.game.league, row.game.startTime, row.game.status, row.game.homeTeamId, row.game.awayTeamId, row.game.homeAbbr, row.game.awayAbbr]);
+  const starters = read.simulationInput?.starters;
 
   const start = row.game.startTime ? new Date(row.game.startTime) : new Date();
   const gameDate = centralDateParts(start);
@@ -488,33 +517,8 @@ function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row
   const awayMeta = getTeamMeta(row.game.awayTeam);
   const homeMeta = getTeamMeta(row.game.homeTeam);
   const tri = (d?: readonly number[]) => (d ? [d[0], d[1], d[2]] as [number, number, number] : undefined);
-  const input = buildSportsInput(row.game, year, month, day, row.game.league, catalog, null, {}, {}, "learned", false);
-  const voteResult = useMemo(() => {
-    try { return runVotes(input); } catch { return { votes: [], home: read.pick === "home" ? 1 : 0, away: read.pick === "away" ? 1 : 0 }; }
-  }, [input, read.pick]);
-  const simStats = useMemo<MonteCarloStats>(() => {
-    const parseRate = (rec?: string) => {
-      const m = rec?.match(/(\d+)\s*-\s*(\d+)/);
-      if (!m) return null;
-      const w = Number(m[1]), g = w + Number(m[2]);
-      return g ? w / g : null;
-    };
-    const parseImplied = (ml?: string) => {
-      const n = Number(String(ml ?? "").replace(/[^\d.+-]/g, ""));
-      if (!Number.isFinite(n) || n === 0) return null;
-      return n > 0 ? 100 / (n + 100) : -n / (-n + 100);
-    };
-    return {
-      homeWinRate: parseRate(row.game.homeRecord),
-      awayWinRate: parseRate(row.game.awayRecord),
-      neutralSite: row.game.neutralSite ?? false,
-      league: row.game.league,
-      homeOuts: row.homeOuts.length,
-      awayOuts: row.awayOuts.length,
-      homeImplied: parseImplied(row.game.odds.moneylineHome),
-      awayImplied: parseImplied(row.game.odds.moneylineAway),
-    };
-  }, [row.game, row.homeOuts.length, row.awayOuts.length]);
+  const input = read.simulationInput?.input ?? row.input;
+  const voteResult = read.simulationInput?.vote ?? row.vote ?? { votes: [], home: 0, away: 0 };
   const peopleOf = (side: "home" | "away") => (input[side].people ?? []).map(p => ({
     kind: "player" as const, side, name: p.name, role: p.role, date: parseDob(p.dob), jersey: p.jersey,
   }));
@@ -529,7 +533,7 @@ function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row
 
   return (
     <article className="space-y-4">
-      <button type="button" onClick={onBack} className="min-h-11 text-sm font-semibold text-primary">Back to {row.game.league} board</button>
+      <Button variant="ghost" type="button" onClick={onBack} className="min-h-11 text-sm font-semibold text-primary">Back to {row.game.league} board</Button>
       {snapshot?.updatedBecause ? <p className="flex items-start gap-2 rounded-xl border border-primary/40 bg-card px-4 py-3 text-sm text-foreground"><AlertTriangle size={16} className="mt-0.5 shrink-0 text-primary" />{snapshot.updatedBecause}</p> : null}
       {drifted ? <p className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-card px-4 py-3 text-sm text-foreground"><AlertTriangle size={16} className="mt-0.5 shrink-0 text-destructive" />The lineup or start time changed after this read was locked. The saved call is not rewritten.</p> : null}
       <div className="grid gap-3 md:grid-cols-2">
@@ -542,11 +546,11 @@ function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row
         <p className="flex items-center gap-2"><Clock size={15} className="text-primary" />{snapshot ? `Read locked ${new Date(snapshot.capturedAt).toLocaleString()}` : "Waiting to lock a pregame read"}</p>
       </div>
       <div className={`rounded-2xl border px-4 py-4 ${read.avoid ? "border-border bg-card" : "border-primary/40 bg-primary/10"}`}>
-        <CallLines read={read} play={play} large />
+        {read.simulation ? <CallLines read={read} play={play} large /> : <p role="status" className="text-sm text-muted-foreground">Running 1,000,000 simulations…</p>}
       </div>
-      <MonteCarloPanel vote={voteResult} homeTeam={row.game.homeTeam} awayTeam={row.game.awayTeam} stats={simStats} />
+      <MonteCarloPanel vote={voteResult} homeTeam={row.game.homeTeam} awayTeam={row.game.awayTeam} stats={read.simulationInput?.stats} simulation={read.simulation} managed error={row.simulationError} />
       <section className="grid gap-3">
-        {read.markets.filter((market) => market.grade !== "Pass").map((market) => {
+        {(read.simulation ? read.markets : []).map((market) => {
           const ticket = market.grade === "Strong" || market.grade === "Play";
           return (
           <div key={market.market} className={`rounded-2xl border bg-card p-4 ${ticket ? "border-primary/50" : "border-border"}`}>
@@ -574,7 +578,7 @@ function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row
             data={fullDecode}
             homeName={row.game.homeTeam}
             awayName={row.game.awayTeam}
-            verdict={read.pickName || "Unresolved"}
+            verdict={read.simulation ? read.pickName : "Simulation pending"}
             editable={false}
             part="all"
           />
@@ -583,7 +587,7 @@ function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row
       <form className="space-y-2 rounded-xl border border-border bg-card p-4" onSubmit={(event) => { event.preventDefault(); onSave(note); }}>
         <label className="text-sm font-semibold" htmlFor="game-note">Note on this game</label>
         <textarea id="game-note" value={note} onChange={(event) => setNote(event.target.value)} rows={3} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground" placeholder="What you want to remember about this read" />
-        <button type="submit" className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Save game</button>
+        <Button variant="ghost" type="submit" className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Save game</Button>
         {snapshot?.saved ? <p className="text-xs text-muted-foreground">Saved on this device.</p> : null}
       </form>
     </article>

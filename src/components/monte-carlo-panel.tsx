@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { DEFAULT_MONTE_CARLO_ITERATIONS, runMonteCarlo, type MonteCarloResult, type MonteCarloStats } from "@/lib/monte-carlo";
+import { simulateMatchup } from "@/lib/monte-carlo-queue";
+import { DEFAULT_MONTE_CARLO_ITERATIONS, type MonteCarloResult, type MonteCarloStats } from "@/lib/monte-carlo";
 import type { VoteResult } from "@/lib/vote-decode";
 
 interface MonteCarloPanelProps {
@@ -7,100 +8,52 @@ interface MonteCarloPanelProps {
   homeTeam: string;
   awayTeam: string;
   stats?: MonteCarloStats;
+  simulation?: MonteCarloResult;
+  managed?: boolean;
+  error?: string;
 }
 
-export function MonteCarloPanel({ vote, homeTeam, awayTeam, stats }: MonteCarloPanelProps) {
-  const [sim, setSim] = useState<MonteCarloResult | null>(null);
-  const [running, setRunning] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    setRunning(true);
-    const runFallback = () => {
-      const res = runMonteCarlo(vote, { iterations: DEFAULT_MONTE_CARLO_ITERATIONS, stats });
-      if (!cancelled) {
-        setSim(res);
-        setRunning(false);
-      }
-    };
-    if (typeof Worker === "undefined") {
-      const timer = setTimeout(runFallback, 0);
-      return () => { cancelled = true; clearTimeout(timer); };
-    }
-    let worker: Worker | null = null;
-    try {
-      worker = new Worker(new URL("../lib/monte-carlo.worker.ts", import.meta.url), { type: "module" });
-      worker.onmessage = (event: MessageEvent<{ result: MonteCarloResult }>) => {
-        if (!cancelled) {
-          setSim(event.data.result);
-          setRunning(false);
-        }
-        worker?.terminate();
-      };
-      worker.onerror = () => {
-        worker?.terminate();
-        runFallback();
-      };
-      worker.postMessage({ id: `${awayTeam}-${homeTeam}`, vote, stats, iterations: DEFAULT_MONTE_CARLO_ITERATIONS });
-    } catch {
-      runFallback();
-    }
-    return () => {
-      cancelled = true;
-      worker?.terminate();
-    };
-  }, [vote, stats, homeTeam, awayTeam]);
-
-  return (
-    <section className="rounded-2xl border border-primary/40 bg-card p-4 space-y-3" aria-label="Monte Carlo simulation">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-bold uppercase text-primary">
-          {running ? "Running 1,000,000 simulations…" : `Monte Carlo · ${sim?.iterations.toLocaleString() ?? "1,000,000"} sims (Auto)`}
-        </p>
-        {sim ? <span className="text-xs font-semibold text-muted-foreground">Numerology + {sim.statsUsed.length ? sim.statsUsed.join(", ") : "no pregame stats posted"}</span> : null}
+export function SimulationProbabilities({ simulation, homeTeam, awayTeam }: { simulation?: MonteCarloResult; homeTeam: string; awayTeam: string }) {
+  const winner = simulation?.simPick === "away" ? awayTeam : homeTeam;
+  const home = simulation?.simPick === "home";
+  return <div className="space-y-2" aria-label="Simulation probabilities">
+    {simulation ? <>
+      <p className="text-xs font-semibold text-foreground break-words">{winner}</p>
+      <div className="grid grid-cols-2 gap-3 text-xs tabular-nums">
+        <div><p className="text-muted-foreground">Pure Numerology</p><p className="text-lg font-bold text-foreground">{home ? simulation.pureHomeWinPct : simulation.pureAwayWinPct}%</p></div>
+        <div><p className="text-muted-foreground">Combined</p><p className="text-lg font-bold text-primary">{home ? simulation.homeWinPct : simulation.awayWinPct}%</p></div>
       </div>
+      {simulation.highConflict ? <p role="status" className="text-xs font-semibold text-destructive">High Conflict – reduce unit size · {simulation.conflictPct} pp</p> : null}
+    </> : <p className="text-xs text-muted-foreground" role="status">Running 1,000,000 simulations…</p>}
+  </div>;
+}
 
-      {sim ? (
-        <>
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs font-bold">
-              <span className={sim.simPick === "away" ? "text-primary" : "text-foreground"}>
-                {awayTeam} {sim.awayWinPct}% ({sim.awayWins.toLocaleString()})
-              </span>
-              <span className={sim.simPick === "home" ? "text-primary" : "text-foreground"}>
-                {homeTeam} {sim.homeWinPct}% ({sim.homeWins.toLocaleString()})
-              </span>
-            </div>
-            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted">
-              <div className="bg-muted-foreground/50 transition-all" style={{ width: `${sim.awayWinPct}%` }} />
-              <div className="bg-primary transition-all" style={{ width: `${sim.homeWinPct}%` }} />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-            <div className="rounded-lg border border-border bg-muted/40 px-2.5 py-2">
-              <p className="text-muted-foreground">Decoded Winner</p>
-              <p className="font-bold text-foreground">{sim.simPick === "home" ? homeTeam : awayTeam}</p>
-            </div>
-            <div className="rounded-lg border border-border bg-muted/40 px-2.5 py-2">
-              <p className="text-muted-foreground">95% CI</p>
-              <p className="font-bold text-foreground">±{sim.ci95Pct}%</p>
-            </div>
-            <div className="rounded-lg border border-border bg-muted/40 px-2.5 py-2">
-              <p className="text-muted-foreground">Avg Edge (P05–P95)</p>
-              <p className="font-bold text-foreground">
-                {sim.avgMargin > 0 ? "+" : ""}{sim.avgMargin} ({sim.marginP05} to {sim.marginP95})
-              </p>
-            </div>
-            <div className="rounded-lg border border-border bg-muted/40 px-2.5 py-2">
-              <p className="text-muted-foreground">Upset / Volatility</p>
-              <p className="font-bold text-foreground">{sim.upsetRate}% · {sim.volatility}</p>
-            </div>
-          </div>
-        </>
-      ) : (
-        <div className="h-20 animate-pulse rounded-lg bg-muted/40" />
-      )}
-    </section>
-  );
+export function MonteCarloPanel({ vote, homeTeam, awayTeam, stats, simulation, managed = false, error }: MonteCarloPanelProps) {
+  const [result, setResult] = useState<MonteCarloResult | null>(null);
+  const [failed, setFailed] = useState("");
+  const inputKey = JSON.stringify({ vote, stats });
+  useEffect(() => {
+    if (managed) return;
+    let stopped = false;
+    setResult(null); setFailed("");
+    void simulateMatchup(vote, stats ?? {}).then(sim => { if (!stopped) setResult(sim); }).catch(() => { if (!stopped) setFailed("Simulation unavailable. Your saved read is unchanged."); });
+    return () => { stopped = true; };
+  }, [inputKey, managed]);
+  const sim = managed ? simulation : result;
+  return <section className="rounded-lg border border-primary/40 bg-card p-4 space-y-3" aria-label="Monte Carlo simulation">
+    <p className="text-xs font-bold uppercase text-primary">Monte Carlo · {DEFAULT_MONTE_CARLO_ITERATIONS.toLocaleString()} paired trials · Auto</p>
+    {error || failed ? <p role="alert" className="text-sm text-destructive">{error || failed}</p> : null}
+    <SimulationProbabilities simulation={sim ?? undefined} homeTeam={homeTeam} awayTeam={awayTeam} />
+    {sim ? <>
+      <div className="grid grid-cols-2 gap-3 border-t border-border pt-3 text-xs">
+        <p className="text-muted-foreground">Combined: {awayTeam} <strong className="text-foreground">{sim.awayWinPct}%</strong></p>
+        <p className="text-muted-foreground">Combined: {homeTeam} <strong className="text-foreground">{sim.homeWinPct}%</strong></p>
+        <p className="text-muted-foreground">Sampling uncertainty <strong className="text-foreground">±{sim.ci95Pct} pp</strong></p>
+        <p className="text-muted-foreground">Volatility <strong className="text-foreground">{sim.volatility}</strong></p>
+      </div>
+      <p className="text-xs text-muted-foreground">Included: {sim.statsUsed.join(", ") || "Numerology only; statistics unavailable"}</p>
+      {sim.statsMissing.length ? <p className="text-xs text-muted-foreground">Excluded: {sim.statsMissing.join(", ")}</p> : null}
+      <p className="text-xs text-muted-foreground">Model estimates, not measured accuracy. Sampling uncertainty does not include model error.</p>
+    </> : null}
+  </section>;
 }
