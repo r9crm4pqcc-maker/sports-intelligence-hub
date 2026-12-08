@@ -18,7 +18,7 @@ interface LearnTheCodeProps {
 export function LearnTheCode({
   title,
   steps,
-  sourceLabel = "Number compatibility",
+  sourceLabel = "Per GG33 Academy",
   confidenceTag = "High",
   extraNotes,
 }: LearnTheCodeProps) {
@@ -110,7 +110,7 @@ interface OutputTagsProps {
   source?: string;
 }
 
-export function OutputTags({ calculated, interpretive, confidence = "High", source = "Number compatibility" }: OutputTagsProps) {
+export function OutputTags({ calculated, interpretive, confidence = "High", source = "Per GG33 Academy" }: OutputTagsProps) {
   const confColor =
     confidence === "High" ? "hsl(var(--primary))" :
     confidence === "Medium" ? "#facc15" : "#f87171";

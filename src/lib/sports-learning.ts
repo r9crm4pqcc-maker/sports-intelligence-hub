@@ -1,4 +1,3 @@
-import { readNamedStorage } from "./named-storage";
 // Auto-learning: records past picks + outcomes and biases future scores.
 // The history file is the saved study. This device adds games after that file.
 
@@ -8,7 +7,7 @@ import { readForwardArchive } from "./sports-forward";
 /** Bump this when the learned code changes. The old study is dropped. Past and future both use the new code. */
 export const LEARNED_CODE = "2026-11-14-calibrated-complete-decode";
 
-const KEY = "sauce-sports-learning-v1";
+const KEY = "shem-sports-learning-v1";
 
 interface PickRecord {
   date: string;
@@ -27,7 +26,7 @@ interface Store {
 
 function read(): Store {
   if (typeof window === "undefined") return { records: [], bias: {} };
-  try { return JSON.parse(readNamedStorage(KEY) || "") as Store; } catch { return { records: [], bias: {} }; }
+  try { return JSON.parse(localStorage.getItem(KEY) || "") as Store; } catch { return { records: [], bias: {} }; }
 }
 function write(s: Store) {
   if (typeof window === "undefined") return;
@@ -70,8 +69,8 @@ export function accuracy(): { picks: number; hits: number; pct: number } {
 
 export function resetLearning() { write({ records: [], bias: {} }); }
 
-const LOG_KEY = "sauce-sports-steplog-v1";
-export const LEARNING_UPDATED_EVENT = "sauce-sports-learning-updated";
+const LOG_KEY = "shem-sports-steplog-v1";
+export const LEARNING_UPDATED_EVENT = "shem-sports-learning-updated";
 export interface StepVote { side: "home" | "away"; layer: string; weight: number }
 export interface StepLogEntry { id: string; date: string; home: string; away: string; pick: "home" | "away"; confidence?: number; margin?: number; noBet?: boolean; votes: StepVote[]; actual?: "home" | "away" | "draw" }
 export type GameOutcome = "home" | "away" | "draw";
@@ -84,7 +83,7 @@ export function outcomeFromScore(homeScore: number, awayScore: number): GameOutc
 
 function readLog(): StepLogEntry[] {
   if (typeof window === "undefined") return [];
-  try { return JSON.parse(readNamedStorage(LOG_KEY) || "[]"); } catch { return []; }
+  try { return JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); } catch { return []; }
 }
 function writeLog(l: StepLogEntry[]) { if (typeof window !== "undefined") localStorage.setItem(LOG_KEY, JSON.stringify(l)); }
 export function stepLogCount() { return readLog().length; }
@@ -123,18 +122,18 @@ export function scoreStepPick(id: string, actual: "home" | "away" | "draw") {
   }
 }
 
-const WEIGHT_KEY = "sauce-sports-layer-weight-v1";
-const WEIGHT_SEED = "sauce-sports-layer-weight-seed-v1";
+const WEIGHT_KEY = "shem-sports-layer-weight-v1";
+const WEIGHT_SEED = "shem-sports-layer-weight-seed-v1";
 function readWeights(): Record<string, number> {
   if (typeof window === "undefined") return {};
   seedWeights();
-  try { return JSON.parse(readNamedStorage(WEIGHT_KEY) || "{}") as Record<string, number>; } catch { return {}; }
+  try { return JSON.parse(localStorage.getItem(WEIGHT_KEY) || "{}") as Record<string, number>; } catch { return {}; }
 }
 function writeWeights(w: Record<string, number>) {
   if (typeof window !== "undefined") localStorage.setItem(WEIGHT_KEY, JSON.stringify(w));
 }
 function seedWeights() {
-  if (typeof window === "undefined" || readNamedStorage(WEIGHT_SEED)) return;
+  if (typeof window === "undefined" || localStorage.getItem(WEIGHT_SEED)) return;
   const w: Record<string, number> = {};
   for (const e of readLog()) {
     if (!e.actual || e.actual === "draw") continue;
@@ -155,12 +154,12 @@ function applyLayerMove(w: Record<string, number>, votes: StepVote[], actual: "h
   }
 }
 
-const MODE_KEY = "sauce-sports-code-mode";
+const MODE_KEY = "shem-sports-code-mode";
 export type SportsMode = "learned" | "backup";
 let forceOriginal = 0;
 export function sportsMode(): SportsMode {
   if (typeof window === "undefined") return "learned";
-  const saved = readNamedStorage(MODE_KEY);
+  const saved = localStorage.getItem(MODE_KEY);
   if (saved === "original") {
     localStorage.setItem(MODE_KEY, "backup");
     return "backup";
@@ -178,7 +177,7 @@ export function runOriginal<T>(fn: () => T): T {
   try { return fn(); } finally { forceOriginal--; }
 }
 
-const STUDY_KEY = `sauce-sports-study-${LEARNED_CODE}-v1`;
+const STUDY_KEY = `shem-sports-study-${LEARNED_CODE}-v1`;
 export interface StudyLayer { hits: number; total: number }
 export interface StudyState {
   y: number; m: number; d: number;
@@ -194,7 +193,7 @@ function emptyStudy(): StudyState {
 export function readStudy(): StudyState {
   if (typeof window === "undefined") return emptyStudy();
   try {
-    const raw = JSON.parse(readNamedStorage(STUDY_KEY) || "") as StudyState;
+    const raw = JSON.parse(localStorage.getItem(STUDY_KEY) || "") as StudyState;
     if (raw.code !== LEARNED_CODE) return emptyStudy();
     return { ...emptyStudy(), ...raw, layers: raw.layers ?? {}, ids: raw.ids ?? [], code: LEARNED_CODE };
   } catch { return emptyStudy(); }
@@ -293,7 +292,7 @@ export function layerMultiplier(layer: string): number {
 export function layerWeights(): Record<string, number> { return readWeights(); }
 
 function learnLayers(votes: StepVote[], actual: "home" | "away") {
-  const first = typeof window !== "undefined" && !readNamedStorage(WEIGHT_SEED);
+  const first = typeof window !== "undefined" && !localStorage.getItem(WEIGHT_SEED);
   const w = readWeights();
   if (first) return;
   applyLayerMove(w, votes, actual);

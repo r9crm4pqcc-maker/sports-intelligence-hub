@@ -20,7 +20,7 @@ export const COMPAT: Record<number, Row> = {
   33: { friendly: f([8, 5, 3]), enemy: [9] },
 };
 
-/** Relation of `b` from `a`'s row in the chart. */
+/** Relation of `b` from `a`'s row in the GG33 chart. */
 export function compat(a: number, b: number): { rel: Rel; pct: number | null } {
   const row = COMPAT[a];
   if (!row) return { rel: "neutral", pct: null };
@@ -29,8 +29,8 @@ export function compat(a: number, b: number): { rel: Rel; pct: number | null } {
   return { rel: "neutral", pct: null };
 }
 
-/** colorology: number → colors. */
-export const NUMBER_COLORS: Record<number, string[]> = {
+/** GG33 colorology: number → colors. */
+export const GG33_COLORS: Record<number, string[]> = {
   1: ["white", "grey", "gray", "beige", "crimson", "bisque"],
   3: ["yellow", "red", "neon", "lime"],
   4: ["green", "blue", "maroon", "indigo", "emerald"],
@@ -50,17 +50,17 @@ export const PRIMARY_COLOR_NUMBERS: Record<string, number[]> = {
   yellow: [11], black: [11], white: [11], grey: [28, 1], gray: [28, 1], pink: [5], brown: [9],
 };
 
-/** All numbers a color carries (multi-word names matched first, e.g. "light blue" → 22). */
+/** All GG33 numbers a color carries (multi-word names matched first, e.g. "light blue" → 22). */
 export function colorNumbers(name: string): number[] {
   const n = name.trim().toLowerCase();
   if (PRIMARY_COLOR_NUMBERS[n]) return [...PRIMARY_COLOR_NUMBERS[n]];
   const out: number[] = [];
-  for (const [num, list] of Object.entries(NUMBER_COLORS)) {
+  for (const [num, list] of Object.entries(GG33_COLORS)) {
     if (list.some(c => c.includes(" ") ? n.includes(c) : n === c)) out.push(Number(num));
   }
   if (out.length) return out;
   const last = n.split(/\s+/).pop() ?? "";
-  for (const [num, list] of Object.entries(NUMBER_COLORS)) if (list.includes(last)) out.push(Number(num));
+  for (const [num, list] of Object.entries(GG33_COLORS)) if (list.includes(last)) out.push(Number(num));
   return out;
 }
 

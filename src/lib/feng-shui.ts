@@ -120,7 +120,7 @@ const PROFILE: FengShuiProfile = {
     { purpose: "Performance & Success", colors: ["Red", "Orange", "Purple", "Green", "Brown"], avoid: ["White", "Silver", "Gray"], why: "Fire and Wood colors support Kua 9. Wood feeds Fire in the Five Elements cycle — these enhance your personal power." },
     { purpose: "Health & Recovery", colors: ["Green", "Brown", "Teal", "Beige"], avoid: ["White", "Silver"], why: "Wood colors (Green/Brown) fuel Fire energy. Support physical recovery and vitality for Kua 9." },
     { purpose: "Bedroom (Sleep)", colors: ["Soft Green", "Cream", "Beige", "Light Brown", "Warm Pink"], avoid: ["Bright White", "Gray", "Strong Blue"], why: "Gentle Wood and Earth tones for Kua 9 bedroom create nourishing, restorative energy." },
-    { purpose: "Training Gear", colors: ["Red", "Gold", "Orange", "Black"], avoid: [], why: "Number 1 (Life Path) = Red/Gold. Number 8 (Birthday/Personality) = Black/Gold. Fire Kua 9 amplifies Red/Orange." },
+    { purpose: "Training Gear", colors: ["Red", "Gold", "Orange", "Black"], avoid: [], why: "GG33 Number 1 (Life Path) = Red/Gold. Number 8 (Birthday/Personality) = Black/Gold. Fire Kua 9 amplifies Red/Orange." },
     { purpose: "Lucky Kit Colors", colors: ["Red", "Gold", "Black", "Orange", "Purple"], avoid: ["White", "Silver"], why: "LP1 = Red/Gold + Birthday 8 = Black/Gold + Kua 9 Fire = Red/Orange/Purple creates ultimate activation." },
   ],
 

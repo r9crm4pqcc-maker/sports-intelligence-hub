@@ -51,8 +51,7 @@ export function parseConfirmedStarters(
 
   const extractSide = (side: "home" | "away", teamId?: string): StarterSummary => {
     if (league === "NHL" && rotowireGoalies?.[side]?.common) {
-      const g = rotowireGoalies[side];
-      if (!g) return { role, name: null, status: "unconfirmed", source: "Lineup not yet posted" };
+      const g = rotowireGoalies[side]!;
       return {
         role,
         name: g.common,
@@ -86,9 +85,9 @@ export function parseConfirmedStarters(
     if (confirmedKey || (soccer && confirmedLineup.length >= 11)) {
       return {
         role,
-        name: confirmedKey,
-        status: soccer && confirmedLineup.length < 11 ? "probable" : "confirmed",
-        source: soccer && confirmedLineup.length < 11 ? "ESPN partial lineup" : "ESPN posted lineup",
+        name: confirmedKey || confirmedLineup[0] || null,
+        status: "confirmed",
+        source: "ESPN posted lineup",
         ...(soccer && confirmedLineup.length ? { lineup: confirmedLineup.slice(0, 11) } : {}),
       };
     }

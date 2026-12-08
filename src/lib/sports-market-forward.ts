@@ -1,9 +1,8 @@
-import { readNamedStorage } from "./named-storage";
 import type { ESPNGame } from "./espn";
 import type { BestSystemPlay, BestSystemPlayTerms } from "./sports-market";
 
-export const BEST_SYSTEM_PLAY_UPDATED_EVENT = "sauce-best-system-play-updated";
-const STORAGE_KEY = "sauce-best-system-play-forward-v1";
+export const BEST_SYSTEM_PLAY_UPDATED_EVENT = "shem-best-system-play-updated";
+const STORAGE_KEY = "shem-best-system-play-forward-v1";
 
 export type MarketPlayResult = "win" | "loss" | "push";
 
@@ -45,7 +44,7 @@ export function bestSystemPlayId(league: string, gameId: string) {
 
 export function readBestSystemPlayArchive(): BestSystemPlayArchive {
   if (typeof window === "undefined") return emptyArchive();
-  const raw = readNamedStorage(STORAGE_KEY);
+  const raw = localStorage.getItem(STORAGE_KEY);
   if (!raw) return emptyArchive();
   const archive = JSON.parse(raw) as BestSystemPlayArchive;
   if (

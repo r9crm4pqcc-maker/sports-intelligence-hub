@@ -13,7 +13,7 @@
 - [x] Inspect November 29 passes; expose first-tier conflicts; apply user-confirmed team Life Path vs Universal Day first
 - [x] Verify 10 real November 29 automatic winners, reload persistence, signed-in correction readback across fresh device contexts, desktop/phone Full Decode; full suite plus added tests passed
 - [x] Cincinnati founding date: user confirmed keeping the stored May 24, 1967 (Life Path 34/7); the 33 read is not reproducible from stored data, and stored dates must never be edited to chase a reading
-- [x] Superseded by restored weighted scorer — Both-friendly tie: waiting on the user's answer for what decides when both teams' numbers pair friendly with the day (November 29 with the day-first read: 1 hit, 3 misses, 6 passes)
+- [ ] Both-friendly tie: waiting on the user's answer for what decides when both teams' numbers pair friendly with the day (November 29 with the day-first read: 1 hit, 3 misses, 6 passes)
 
 - [x] Remove all sports weighting and automatic tuning; verify order-only picks, Chinese enemy-year precedence and seasoning-only support (112 tests; live NFL card and Full Decode checked). New signed-in correction-save check was not run because test-account access was declined.
 
@@ -21,9 +21,9 @@
 - [x] Remove obsolete factors from sports decode displays; verify rules and live board (104 tests, real NFL full decode on desktop/phone)
 - [x] Keep deeper number pairing and special dates free and unlocked (membership wording withdrawn)
 
-- [x] Out of scope after sports-only overhaul — Add Player Props inside Pick a Sport with full-roster ranking using the existing decode
-- [x] Out of scope after sports-only overhaul — Apply uploaded personal jersey order in Soccer, Ox car preferences in People & Lookup, and attributed age cautions without changing injury forecasts
-- [x] Out of scope after sports-only overhaul — Verify real roster loading, prop filters, full decode and mobile layout
+- [ ] Add Player Props inside Pick a Sport with full-roster ranking using the existing decode
+- [ ] Apply uploaded personal jersey order in Soccer, Ox car preferences in People & Lookup, and attributed age cautions without changing injury forecasts
+- [ ] Verify real roster loading, prop filters, full decode and mobile layout
 
 - [x] Clean up app navigation and sports screens using the supplied black/orange references without changing decode scoring
 - [x] Run signed-in missing player/coach/owner research; sourced owner identities saved pending approval, unsupported full birthdays and starters remain blank; full-date evidence and approval gating tested
@@ -57,7 +57,7 @@
 - [x] Document sports rules, Universal Year/Month, transits, college dates
 - [x] Sky-now cards (both zodiacs)
 - [x] Remove Knowledge Library pages, nav item and "Learn more" links (user doesn't want a library; knowledge lives inside the app)
-- [x] Show "The Sauce" + "#HOMAGE CUE" in the app
+- [x] Show "The Sauce" + "#HOMAGE GG33 & CUE" in the app
 - [x] Animal months change on the 6th (Tiger Feb 6 – Mar 5, Ox Jan 6 – Feb 5)
 - [x] Zodiac: Rat & Ox soulmates, Horse & Dog best friends; drop extra Horse & Goat friendship (document)
 - [x] Only a pure 2 is 2; any bigger number reducing to 2 reads as 11
@@ -69,8 +69,3 @@
 - [x] Remove Story Reading from the sports screens (strip, decode section, tally)
 - [x] Save user's NFL week 1–11 picks; score Learned Code against them and tune NFL toward them
 - [x] Test closing hour (1, 8, 9, 11) as the deciding layer when layers disagree (user's rule) against the NFL picks
-## Uploaded simulation specification and source-name removal
-- [ ] Remove requested source names from code, identifiers, filenames and visible text while preserving compatibility and saved data
-- [ ] Expand automatic million-run simulation to pure/combined percentages, situational stats and conflict indicator
-- [ ] Use combined simulation as card winner; retain pregame snapshots and explain missing evidence
-- [ ] Verify relevant rules, real matchup simulation readback and phone layout

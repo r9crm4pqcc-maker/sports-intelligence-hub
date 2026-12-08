@@ -1,9 +1,8 @@
-import { readNamedStorage } from "./named-storage";
 // Ordered decode. No weights. Every game gets a pick. Layers run in a fixed order;
 // the first layer that separates the two teams decides the pick. No PASS.
 
 import { reduce, digitSum, calcPersonalYear, calcPersonalDay, calcPersonalMonth, calcUniversalDay } from "./numerology";
-import { compat, colorFit } from "./number-compatibility";
+import { compat, colorFit } from "./gg33";
 
 export type Side = "home" | "away";
 export type Rel = -1 | 0 | 1; // enemy, neutral, friendly
@@ -277,12 +276,12 @@ export function reviewOrder(store: LearningStore, minSample = 30): string[] {
 
 // ─── Browser storage for the learning log ─────────────────────────────────────
 
-const STORE_KEY = "sauce-ordered-decode-v1";
+const STORE_KEY = "shem-ordered-decode-v1";
 
 export function loadOrderedStore(): LearningStore {
   if (typeof window === "undefined") return emptyStore();
   try {
-    const raw = readNamedStorage(STORE_KEY);
+    const raw = window.localStorage.getItem(STORE_KEY);
     return raw ? { ...emptyStore(), ...(JSON.parse(raw) as Partial<LearningStore>) } : emptyStore();
   } catch {
     return emptyStore();

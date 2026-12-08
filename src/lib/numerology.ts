@@ -50,7 +50,7 @@ export interface LunarNumberProfile {
   lunarAge: number;
   lunarLifePath: number;
   favoredNumbers: number[];
-  numerologyLuckyNumbers: number[];
+  gg33LuckyNumbers: number[];
   lunarLuckyNumbers: number[];
 }
 
@@ -72,7 +72,7 @@ export function calcLunarNumberProfile(year: number, month: number, day: number,
     lunarAge: Number(lunarAge.toFixed(1)),
     lunarLifePath,
     favoredNumbers: phaseNumbers[phaseIndex],
-    numerologyLuckyNumbers: unique([lifePath, birthday, reduce(lifePath + birthday), 11, 22]),
+    gg33LuckyNumbers: unique([lifePath, birthday, reduce(lifePath + birthday), 11, 22]),
     lunarLuckyNumbers: unique([lunarDay, lunarLifePath, universal, reduce(lunarLifePath + universal)]),
   };
 }
@@ -597,7 +597,7 @@ export const NUMBER_MEANINGS_FULL: Record<number, { title: string; keywords: str
   6: { title:"The Nurturer", keywords:"Love, responsibility, harmony, family", meaning:"The number of love and domestic harmony. The cosmic parent. Drawn to beauty, art, and service. Healing presence.", planet:"Venus", element:"Earth", tarot:"The Lovers", crystal:"Rose Quartz, Jade", color:"Blue, Pink" },
   7: { title:"The Seeker", keywords:"Wisdom, spirituality, analysis, solitude", meaning:"The number of the mystic and philosopher. Deep thinker who seeks truth beyond surface reality. Introspective, analytical, spiritual.", planet:"Neptune/Ketu", element:"Water", tarot:"The Chariot", crystal:"Amethyst, Labradorite", color:"Purple, Violet" },
   8: { title:"The Powerhouse", keywords:"Authority, abundance, karma, achievement", meaning:"The number of material mastery and karmic balance. Executive energy. Born to lead organizations, build empires, and manage wealth.", planet:"Saturn", element:"Earth", tarot:"Strength", crystal:"Obsidian, Tiger's Eye", color:"Black, Dark Blue" },
-  9: { title:"The Humanitarian", keywords:"Compassion, wisdom, completion, universal love", meaning:"The number of universal service and completion. Old soul energy. Compassionate, wise, and selfless. The final single digit. 9 carries Gold / Deep Red completion energy — not the same as raw 1/Red leadership energy.", planet:"Mars", element:"Fire", tarot:"The Hermit", crystal:"Garnet, Bloodstone", color:"Gold, Deep Red" },
+  9: { title:"The Humanitarian", keywords:"Compassion, wisdom, completion, universal love", meaning:"The number of universal service and completion. Old soul energy. Compassionate, wise, and selfless. The final single digit. In GG33, 9 carries Gold / Deep Red completion energy — not the same as raw 1/Red leadership energy.", planet:"Mars", element:"Fire", tarot:"The Hermit", crystal:"Garnet, Bloodstone", color:"Gold, Deep Red" },
   10: { title:"Wheel of Fortune", keywords:"Completion, new cycle, leadership, fortune", meaning:"The complete cycle — 1 (beginning) + 0 (infinite potential). Fortune favors the bold. Completion energy leading to new leadership.", planet:"Sun+Pluto", element:"Fire/Ether", tarot:"Wheel of Fortune", crystal:"Citrine", color:"Gold" },
   11: { title:"Master Illuminator", keywords:"Intuition, inspiration, spiritual messenger", meaning:"The first master number. Channel between the spiritual and physical. Visionary energy. Extremely sensitive and psychically gifted.", planet:"Moon (higher octave)", element:"Light", tarot:"Justice", crystal:"Clear Quartz, Selenite", color:"White, Silver" },
   12: { title:"The Sacrifice", keywords:"Surrender, perspective shift, spiritual growth", meaning:"Learning through sacrifice and new perspectives. Seeing the world from a different angle. Spiritual growth through letting go.", planet:"Jupiter+Moon", element:"Water", tarot:"The Hanged Man", crystal:"Lapis Lazuli", color:"Blue" },
@@ -624,7 +624,7 @@ export const NUMBER_MEANINGS_FULL: Record<number, { title: string; keywords: str
   33: { title:"Master Teacher", keywords:"Compassion, healing, selfless service", meaning:"The highest master number in common use. The Master Teacher. Christ consciousness. Healing through love and service.", planet:"Venus (higher octave)", element:"Light/Water", tarot:"", crystal:"Rose Quartz, Diamond", color:"Pink, White" },
 };
 
-export const NUMBER_GUIDANCE = {
+export const GG33_TRUTH = {
   1: { color: "Red / Gold", lucky: "Initiation, leadership, courage", gems: "Ruby, Citrine", notes: "1 is a starter number; Red is active fire, Gold adds success." },
   2: { color: "Orange", lucky: "Partnership, peace, flow", gems: "Moonstone, Pearl", notes: "2 calms and connects." },
   3: { color: "Purple", lucky: "Expression, creativity, joy", gems: "Amethyst, Yellow Sapphire", notes: "3 opens communication and artistry." },

@@ -1,12 +1,11 @@
-import { readNamedStorage } from "./named-storage";
 import type { ESPNGame } from "./espn";
 import type { VoteInput, VoteResult } from "./vote-decode";
 import { sportsWeightSnapshot } from "./sports-weights";
 
 export type ForwardOutcome = "home" | "away" | "draw";
 export type ForwardMode = "learned" | "original";
-export const FORWARD_UPDATED_EVENT = "sauce-sports-forward-updated";
-const KEY = "sauce-sports-forward-v1";
+export const FORWARD_UPDATED_EVENT = "shem-sports-forward-updated";
+const KEY = "shem-sports-forward-v1";
 export interface ForwardPrediction {
   id: string;
   gameId: string;
@@ -84,7 +83,7 @@ export function evaluateForward(archive: ForwardArchive, mode?: ForwardMode) {
 
 export function readForwardArchive(): ForwardArchive {
   if (typeof window === "undefined") return empty();
-  const raw = readNamedStorage(KEY);
+  const raw = localStorage.getItem(KEY);
   if (!raw) return empty();
   const archive = JSON.parse(raw) as ForwardArchive;
   evaluateForward(archive); // Fail explicitly on incompatible storage; never erase it.

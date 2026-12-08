@@ -58,7 +58,7 @@ function getChineseYearCompatibility(birthYear: number, gameYear: number) {
   return { birthSign, yearSign, score, label };
 }
 
-// ─── The Sauce Number Compatibility Matrix ────────────────────────────────
+// ─── ShemUniverse Number Compatibility Matrix ────────────────────────────────
 // Keyed pairs: `${a}-${b}` = percentage 0-100. Neutral defaults to 60, enemy to 30.
 type CompatEntry = { friendly?: Record<number, number>; neutral?: number[]; enemy?: number[] };
 const COMPAT: Record<number, CompatEntry> = {
@@ -422,7 +422,7 @@ export function calcGameDay(
     gameMonth, gameDay, gameYear
   );
 
-  // Compatibility % — driven by The Sauce number compatibility matrix.
+  // Compatibility % — driven by ShemUniverse number compatibility matrix.
   // Blend lifepath↔universal-day, birthday↔personal-day, lifepath↔personal-day
   // and the REGULAR calendar day number (e.g. the 18th = 18/9).
   const dayNum = dayNumber(gameDay);

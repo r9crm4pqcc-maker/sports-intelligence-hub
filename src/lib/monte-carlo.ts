@@ -9,19 +9,6 @@ export interface MonteCarloStats {
   league?: string;
   homeOuts?: number | null;
   awayOuts?: number | null;
-  homeLast10?: number | null;
-  awayLast10?: number | null;
-  homeSplit?: number | null;
-  awaySplit?: number | null;
-  homeRestDays?: number | null;
-  awayRestDays?: number | null;
-  homeH2H?: number | null;
-  homeInjuryImpact?: number | null;
-  awayInjuryImpact?: number | null;
-  homeScoringMean?: number | null;
-  awayScoringMean?: number | null;
-  homeScoringSd?: number | null;
-  awayScoringSd?: number | null;
   homeImplied?: number | null;
   awayImplied?: number | null;
 }
@@ -40,14 +27,6 @@ export interface MonteCarloResult {
   ci95Pct: number;
   upsetRate: number;
   volatility: "Low" | "Moderate" | "High";
-  pureHomeWins: number;
-  pureAwayWins: number;
-  pureHomeWinPct: number;
-  pureAwayWinPct: number;
-  conflictPct: number;
-  highConflict: boolean;
-  factorImpacts: { label: string; weight: number; homePctChange: number }[];
-  scores: null | { home: [number, number]; away: [number, number]; homeMean: number; awayMean: number; marginMean: number; totalMean: number };
   numerologyEdge: number;
   statsEdge: number;
   statsUsed: string[];
@@ -79,52 +58,53 @@ function hashSeed(votes: Vote[], home: number, away: number, statsEdge: number):
   return h || 1337;
 }
 
-export const HIGH_CONFLICT_THRESHOLD_PCT = 12;
+function computeStatsComponent(stats?: MonteCarloStats): { edge: number; used: string[]; missing: string[]; coverage: number } {
+  if (!stats) return { edge: 0, used: [], missing: ["Records", "Home field", "Injuries", "Market price"], coverage: 0 };
+  const used: string[] = [];
+  const missing: string[] = [];
+  let sum = 0;
+  let weightSum = 0;
 
-function validRate(value?: number | null): value is number {
-  return value != null && Number.isFinite(value) && value >= 0 && value <= 1;
-}
+  if (stats.homeWinRate != null && stats.awayWinRate != null) {
+    const diff = Math.max(-1, Math.min(1, stats.homeWinRate - stats.awayWinRate));
+    sum += diff * 0.5;
+    weightSum += 0.5;
+    used.push("Records");
+  } else {
+    missing.push("Records");
+  }
 
-export function computeStatsComponent(stats?: MonteCarloStats) {
-  const used: string[] = [], missing: string[] = [];
-  const factors: { label: string; weight: number; edge: number }[] = [];
-  const bounded = (value: number) => Math.max(-1, Math.min(1, value));
-  const pair = (label: string, weight: number, home?: number | null, away?: number | null) => {
-    if (validRate(home) && validRate(away)) factors.push({ label, weight, edge: home - away });
-    else missing.push(label);
-  };
-  pair("Records", 0.24, stats?.homeWinRate, stats?.awayWinRate);
-  pair("Last 10", 0.20, stats?.homeLast10, stats?.awayLast10);
-  pair("Home/Away splits", 0.16, stats?.homeSplit, stats?.awaySplit);
-  if (stats?.homeRestDays != null && stats?.awayRestDays != null && Number.isFinite(stats.homeRestDays) && Number.isFinite(stats.awayRestDays) && stats.homeRestDays >= 0 && stats.awayRestDays >= 0)
-    factors.push({ label: "Rest", weight: 0.10, edge: bounded((stats.homeRestDays - stats.awayRestDays) / 7) });
-  else missing.push("Rest");
-  if (validRate(stats?.homeH2H)) factors.push({ label: "Head-to-head", weight: 0.08, edge: stats.homeH2H * 2 - 1 });
-  else missing.push("Head-to-head");
-  const homeInjury = stats?.homeInjuryImpact ?? (stats?.homeOuts != null ? stats.homeOuts * 0.25 : null);
-  const awayInjury = stats?.awayInjuryImpact ?? (stats?.awayOuts != null ? stats.awayOuts * 0.25 : null);
-  if (homeInjury != null && awayInjury != null && Number.isFinite(homeInjury) && Number.isFinite(awayInjury) && homeInjury >= 0 && awayInjury >= 0)
-    factors.push({ label: "Injuries", weight: 0.08, edge: bounded((awayInjury - homeInjury) / 6) });
-  else missing.push("Injuries");
-  if (stats?.neutralSite === false) factors.push({ label: "Home field", weight: 0.06, edge: /basketball|NBA/.test(stats.league ?? "") ? 0.12 : 0.09 });
-  else if (stats?.neutralSite === true) factors.push({ label: "Neutral site", weight: 0.06, edge: 0 });
-  else missing.push("Home field");
-  if (validRate(stats?.homeImplied) && validRate(stats?.awayImplied) && stats.homeImplied + stats.awayImplied > 0) {
-    const sum = stats.homeImplied + stats.awayImplied;
-    factors.push({ label: "Market price", weight: 0.08, edge: (stats.homeImplied - stats.awayImplied) / sum });
-  } else missing.push("Market price");
-  used.push(...factors.map(f => f.label));
-  const coverage = factors.reduce((sum, f) => sum + f.weight, 0);
-  const weightedEdge = factors.reduce((sum, f) => sum + f.edge * f.weight, 0);
-  return { edge: coverage ? weightedEdge / coverage : 0, weightedEdge, used, missing, coverage, factors };
-}
+  if (stats.neutralSite === false) {
+    const homeBonus = stats.league === "NBA" || stats.league === "College Basketball" ? 0.12 : stats.league === "NFL" || stats.league === "College Football" ? 0.09 : 0.07;
+    sum += homeBonus * 0.2;
+    weightSum += 0.2;
+    used.push("Home field");
+  } else if (stats.neutralSite === true) {
+    used.push("Neutral site");
+  } else {
+    missing.push("Home field");
+  }
 
-// Normal CDF for model-based factor attribution; not an observed win-rate estimate.
-function normalCdf(z: number) {
-  const t = 1 / (1 + 0.2316419 * Math.abs(z));
-  const poly = t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
-  const p = 1 - Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * poly;
-  return z >= 0 ? p : 1 - p;
+  if (stats.homeOuts != null && stats.awayOuts != null) {
+    const inj = Math.max(-1, Math.min(1, (stats.awayOuts - stats.homeOuts) / 6));
+    sum += inj * 0.15;
+    weightSum += 0.15;
+    used.push("Injuries");
+  } else {
+    missing.push("Injuries");
+  }
+
+  if (stats.homeImplied != null && stats.awayImplied != null) {
+    const mkt = Math.max(-1, Math.min(1, stats.homeImplied - stats.awayImplied));
+    sum += mkt * 0.15;
+    weightSum += 0.15;
+    used.push("Market price");
+  } else {
+    missing.push("Market price");
+  }
+
+  const edge = weightSum > 0 ? Math.max(-1, Math.min(1, sum / weightSum)) : 0;
+  return { edge, used, missing, coverage: weightSum };
 }
 
 export function runMonteCarlo(
@@ -139,14 +119,14 @@ export function runMonteCarlo(
   let homeMean = 0;
   let awayMean = 0;
   let signalVar = 0;
-  for (const vote of result.votes.filter(v => !/records|stats|market/i.test(v.layer))) {
+  for (const vote of result.votes) {
     const w = Math.max(0, vote.appliedWeight ?? vote.weight);
     if (vote.side === "home") homeMean += w;
     else awayMean += w;
     const s = 0.35 * w;
     signalVar += s * s;
   }
-  if (result.votes.length === 0 && homeMean === 0 && awayMean === 0) {
+  if (homeMean === 0 && awayMean === 0) {
     homeMean = Math.max(0, result.home);
     awayMean = Math.max(0, result.away);
   }
@@ -165,38 +145,15 @@ export function runMonteCarlo(
   const baseSigma = Math.sqrt(signalVar + sharedSigma * sharedSigma);
   const shockSigma = 0.32 * combinedMass;
 
-  const pureSigma = Math.sqrt(signalVar + (0.18 * totalMass) ** 2);
-  const pureShock = 0.32 * totalMass;
-  const impactProbability = (mean: number) => 0.92 * normalCdf(mean / baseSigma) + 0.08 * normalCdf(mean / Math.hypot(baseSigma, shockSigma));
-  const factorImpacts = statsComp.factors.map(f => ({ label: f.label, weight: f.weight,
-    homePctChange: Number(((impactProbability(baseMean) - impactProbability(baseMean - f.edge * f.weight * totalMass * 0.35)) * 100).toFixed(2)) }));
-  const st = options?.stats;
-  const hasScores = st?.homeScoringMean != null && st.awayScoringMean != null && st.homeScoringSd != null && st.awayScoringSd != null
-    && [st.homeScoringMean, st.awayScoringMean, st.homeScoringSd, st.awayScoringSd].every(v => Number.isFinite(v) && v >= 0);
-  const scoreScale = hasScores ? Math.max(1, Math.hypot(st?.homeScoringSd ?? 0, st?.awayScoringSd ?? 0)) : 0;
-  const homeHistogram = new Map<number, number>(), awayHistogram = new Map<number, number>();
-  let homeScoreSum = 0, awayScoreSum = 0;
-  let pureHomeWins = 0;
   let homeWins = 0;
   let awayWins = 0;
   let marginSum = 0;
   let marginSqSum = 0;
 
   for (let i = 0; i < iterations; i++) {
-    const noise = nextGaussian(rand);
-    const shock = rand() < 0.08 ? nextGaussian(rand) : 0;
-    const pureMargin = numerologyMean + pureSigma * noise + pureShock * shock;
-    if (pureMargin > 0 || (pureMargin === 0 && rand() < 0.5)) pureHomeWins++;
-    const margin = baseMean + baseSigma * noise + shockSigma * shock;
-    if (hasScores) {
-      const projectedMargin = margin / Math.max(1, combinedMass) * scoreScale;
-      const total = Math.max(0, (st?.homeScoringMean ?? 0) + (st?.awayScoringMean ?? 0) + scoreScale * nextGaussian(rand));
-      const homeScore = Math.max(0, Math.round((total + projectedMargin) / 2));
-      const awayScore = Math.max(0, Math.round((total - projectedMargin) / 2));
-      homeScoreSum += homeScore; awayScoreSum += awayScore;
-      homeHistogram.set(homeScore, (homeHistogram.get(homeScore) ?? 0) + 1);
-      awayHistogram.set(awayScore, (awayHistogram.get(awayScore) ?? 0) + 1);
-    }
+    let margin = baseMean + baseSigma * nextGaussian(rand);
+    // 8% chance of a high-variance game-day swing (turnovers, penalties, late momentum).
+    if (rand() < 0.08) margin += shockSigma * nextGaussian(rand);
     marginSum += margin;
     marginSqSum += margin * margin;
     if (margin > 0) homeWins++;
@@ -218,22 +175,7 @@ export function runMonteCarlo(
   const upsetRate = Number((Math.min(homeWinPct, awayWinPct)).toFixed(1));
   const volatility = upsetRate >= 38 ? "High" : upsetRate >= 22 ? "Moderate" : "Low";
 
-  const percentile = (hist: Map<number, number>, p: number) => {
-    let count = 0;
-    for (const [value, n] of [...hist.entries()].sort((a, b) => a[0] - b[0])) { count += n; if (count >= iterations * p) return value; }
-    return 0;
-  };
-  const pureHomeWinPct = Number((pureHomeWins / iterations * 100).toFixed(1));
-  const pureAwayWinPct = Number((100 - pureHomeWinPct).toFixed(1));
-  const conflictPct = Number((Math.abs(pureHomeWins - homeWins) / iterations * 100).toFixed(1));
   return {
-    pureHomeWins, pureAwayWins: iterations - pureHomeWins, pureHomeWinPct, pureAwayWinPct,
-    conflictPct, highConflict: Math.abs(pureHomeWins - homeWins) / iterations * 100 > HIGH_CONFLICT_THRESHOLD_PCT,
-    factorImpacts,
-    scores: hasScores ? { home: [percentile(homeHistogram, 0.05), percentile(homeHistogram, 0.95)],
-      away: [percentile(awayHistogram, 0.05), percentile(awayHistogram, 0.95)],
-      homeMean: homeScoreSum / iterations, awayMean: awayScoreSum / iterations,
-      marginMean: (homeScoreSum - awayScoreSum) / iterations, totalMean: (homeScoreSum + awayScoreSum) / iterations } : null,
     iterations,
     seed,
     homeWins,
