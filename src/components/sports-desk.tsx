@@ -1,10 +1,15 @@
 import { memo, startTransition, useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CalendarDays, MapPin, Star, Clock } from "lucide-react";
-import { useLocation, useSearch } from "@/lib/wouter";
+import { AlertTriangle, ArrowRight, CalendarDays, ChevronRight, Clock, Database, MapPin, Search, Star } from "lucide-react";
+import { Link, useLocation, useSearch } from "@/lib/wouter";
 import { fetchESPNGames, fetchOuts, type ESPNGame } from "@/lib/espn";
 import { buildSportsInput } from "@/lib/sports-matchup";
 import { runVotes } from "@/lib/vote-decode";
-import { useSportsCatalog } from "@/lib/sports-catalog";
+import { ingestSportsFeed, useSportsCatalog } from "@/lib/sports-catalog";
+import { buildPatternMemory, patternLabel, type LedgerRow, type PatternMemory } from "@/lib/sports-patterns";
+import { loadNflSeed } from "@/lib/sports-pattern-seed";
+import { TIER_LABEL, type CascadeTier } from "@/lib/sports-cascade";
+import heroImage from "@/assets/sauce-hero.jpg.asset.json";
+import stadiumImage from "@/assets/sauce-stadium.jpg.asset.json";
 import { centralDateParts } from "@/lib/sports-pregame-record";
 import {
   buildRead,
@@ -21,8 +26,6 @@ import {
 } from "@/lib/sports-desk";
 import { FullDecode, computeFullDecode, parseDob } from "./FullDecode";
 import { getTeamMeta } from "@/lib/sports-data";
-import { MonteCarloPanel } from "./monte-carlo-panel";
-import type { MonteCarloStats } from "@/lib/monte-carlo";
 import { espnFetch, getLeagueInfo } from "@/lib/espn";
 import { parseConfirmedStarters, type MatchupStarters, type StarterSummary } from "@/lib/espn-lineups";
 import { fetchRotoWireGoaliesForEvent } from "@/lib/rotowire-nhl";
@@ -69,25 +72,30 @@ type SlateRow = {
   fingerprint: string;
   baseline: DeskRead;
   candidate: DeskRead;
+  undated: { team: string; name: string; role: string }[];
 };
 
-function scoreGame(game: ESPNGame, year: number, month: number, day: number, league: string, catalog: ReturnType<typeof useSportsCatalog>, outs: Record<string, string[]>, injuryFeed: boolean, baseline: Weights, candidate: Weights, weightsSame: boolean): SlateRow {
+function scoreGame(game: ESPNGame, year: number, month: number, day: number, league: string, catalog: ReturnType<typeof useSportsCatalog>, outs: Record<string, string[]>, injuryFeed: boolean, baseline: Weights, candidate: Weights, weightsSame: boolean, memory: PatternMemory | null): SlateRow {
   const homeOuts = outs[game.homeTeam] ?? [];
   const awayOuts = outs[game.awayTeam] ?? [];
   let vote = null;
+  const undated: SlateRow["undated"] = [];
   try {
-    vote = runVotes(buildSportsInput(game, year, month, day, league, catalog, null, outs, {}, "learned", false));
+    const input = buildSportsInput(game, year, month, day, league, catalog, null, outs, {}, "learned", false);
+    for (const side of [input.home, input.away]) for (const person of side.people ?? []) if (!person.dob && person.name) undated.push({ team: side.name, name: person.name, role: person.role });
+    vote = runVotes(input);
   } catch {
     vote = null;
   }
-  const baselineRead = buildRead(game, vote, homeOuts, awayOuts, injuryFeed, baseline);
+  const baselineRead = buildRead(game, vote, homeOuts, awayOuts, injuryFeed, baseline, memory);
   return {
     game,
     homeOuts,
     awayOuts,
     fingerprint: slateFingerprint(game, homeOuts, awayOuts),
     baseline: baselineRead,
-    candidate: weightsSame ? baselineRead : buildRead(game, vote, homeOuts, awayOuts, injuryFeed, candidate),
+    candidate: weightsSame ? baselineRead : buildRead(game, vote, homeOuts, awayOuts, injuryFeed, candidate, memory),
+    undated,
   };
 }
 
@@ -119,6 +127,18 @@ function Desk() {
   const [error, setError] = useState("");
   const [rows, setRows] = useState<SlateRow[]>([]);
   const catalog = useSportsCatalog();
+  const [seed, setSeed] = useState<LedgerRow[]>([]);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    if (league !== "NFL") return;
+    let cancelled = false;
+    void loadNflSeed().then((replay) => { if (!cancelled) setSeed(replay.rows); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [league]);
+  const ledger = useMemo(() => [...(league === "NFL" ? seed : []), ...(desk.ledger ?? [])], [league, seed, desk.ledger]);
+  // The memory behind a pick only holds games dated before the slate, so a result never grades itself.
+  const memory = useMemo(() => buildPatternMemory(ledger, league, date), [ledger, league, date]);
+  const allPatterns = useMemo(() => buildPatternMemory(ledger, league), [ledger, league]);
 
   useEffect(() => {
     let cancelled = false;
@@ -187,7 +207,7 @@ function Desk() {
       if (cancelled) return;
       const start = performance.now();
       while (index < games.length && performance.now() - start < 8) {
-        built.push(scoreGame(games[index], year, month, day, league, catalog, outs, injuryFeed, desk.baseline.weights, desk.candidate.weights, weightsSame));
+        built.push(scoreGame(games[index], year, month, day, league, catalog, outs, injuryFeed, desk.baseline.weights, desk.candidate.weights, weightsSame, memory));
         index += 1;
       }
       if (!cancelled) startTransition(() => setRows(built.slice()));
@@ -207,12 +227,25 @@ function Desk() {
       if (idle) cancelIdleCallback(idle);
       cancelAnimationFrame(frame);
     };
-  }, [games, outs, injuryFeed, catalog, date, league, desk.baseline.weights, desk.candidate.weights]);
+  }, [games, outs, injuryFeed, catalog, date, league, desk.baseline.weights, desk.candidate.weights, memory]);
 
   useEffect(() => {
     if (!ready || loading || !injuriesSettled) return;
     setDesk((current) => reconcileDesk(current, league, date, rows));
   }, [ready, loading, injuriesSettled, league, date, rows]);
+
+  // Teams, venues and people with no date on file go straight into the Sports Database as "Missing date".
+  useEffect(() => {
+    if (loading || !games.length || rows.length < games.length) return;
+    const roles = new Set(["player", "pitcher", "quarterback", "goalie", "coach", "manager", "owner", "staff"]);
+    ingestSportsFeed(games.flatMap((game) => [game.homeTeam, game.awayTeam].map((name) => ({
+      name,
+      competition: league,
+      ...(name === game.homeTeam && !game.neutralSite && game.venue ? { stadium: game.venue } : {}),
+      ...(name === game.homeTeam && !game.neutralSite && game.venueCity ? { city: game.venueCity } : {}),
+      people: rows.flatMap((row) => row.undated).filter((person) => person.team === name && roles.has(person.role)).map((person) => ({ name: person.name, role: person.role as "player" })),
+    }))));
+  }, [loading, games, rows, league]);
 
   const go = useCallback((updates: Record<string, string | null>) => {
     const next = new URLSearchParams(typeof window === "undefined" ? search : window.location.search);
@@ -231,53 +264,54 @@ function Desk() {
   const starTeam = useCallback((team: string) => {
     setDesk((current) => ({ ...current, favorites: current.favorites.includes(team) ? current.favorites.filter((item) => item !== team) : [...current.favorites, team] }));
   }, []);
+  const needle = query.trim().toLowerCase();
   const visible = (loading ? [] : games)
+    .filter((game) => !needle || `${game.homeTeam} ${game.awayTeam} ${game.homeAbbr} ${game.awayAbbr}`.toLowerCase().includes(needle))
     .filter((game) => !favoritesOnly || desk.favorites.includes(game.homeTeam) || desk.favorites.includes(game.awayTeam))
     .map((game) => ({ game, baseline: readFor(game.id)?.baseline }));
   const open = gameId ? readFor(gameId) : undefined;
   const selected = gameId ? games.find((game) => game.id === gameId) : undefined;
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5">
+    <div className="mx-auto w-full max-w-7xl space-y-5">
       {saveFailed && (
         <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           Browser storage is unavailable. New desk changes remain open here but won’t survive a reload; previous saves are untouched.
         </p>
       )}
-      <header className="space-y-3 border-b border-border pb-5">
-        <p className="text-xs font-bold uppercase tracking-wide text-primary">{date === today ? "Tonight" : "Slate"}</p>
-        <h1 className="font-display text-3xl font-bold text-foreground sm:text-4xl">{date === today ? "Tonight's board" : "The board"}</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">One factor is a lean. Two factors agreeing is a play. A split is the only pass. Color, name, and players do not name the side.</p>
-      </header>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="relative min-w-0 flex-1 basis-56">
+          <span className="sr-only">Search teams on this slate</span>
+          <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search teams on this slate" className="h-12 w-full rounded-full border border-border bg-card pl-11 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-hidden" />
+        </label>
+        <label className="flex h-12 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm text-muted-foreground">
+          <CalendarDays size={16} className="text-primary" />
+          <span className="sr-only">Slate date</span>
+          <input aria-label="Slate date" type="date" value={date} onChange={(event) => go({ date: event.target.value, game: null })} className="bg-transparent text-sm text-foreground [color-scheme:dark] focus:outline-hidden" />
+        </label>
+        <button type="button" aria-pressed={favoritesOnly} onClick={() => go({ favorites: favoritesOnly ? null : "1" })} className={`flex h-12 items-center gap-2 rounded-full px-5 text-sm font-semibold ${favoritesOnly ? "bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground"}`}><Star size={15} className={favoritesOnly ? "fill-current" : ""} />My teams</button>
+      </div>
       <>
           <div className="chip-row" aria-label="Sport">
             {SPORTS.map((item) => (
-              <button key={item.id} type="button" aria-pressed={sport.id === item.id} onClick={() => go({ sport: item.id, league: item.leagues[0], game: null })} className={`min-h-11 rounded-full px-4 text-sm font-semibold ${sport.id === item.id ? "bg-foreground text-background" : "border border-border text-muted-foreground"}`}>
+              <button key={item.id} type="button" aria-pressed={sport.id === item.id} onClick={() => go({ sport: item.id, league: item.leagues[0], game: null })} className={`min-h-11 rounded-full px-5 text-sm font-semibold uppercase tracking-wide ${sport.id === item.id ? "bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground"}`}>
                 {item.label}
               </button>
             ))}
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
             {sport.leagues.length > 1 && (
-              <label className="text-xs font-semibold text-muted-foreground">League
-                <select aria-label="League" value={league} onChange={(event) => go({ league: event.target.value, game: null })} className="mt-1 block min-h-11 rounded-lg border border-border bg-card px-3 text-sm text-foreground">
-                  {sport.leagues.map((item) => <option key={item}>{item}</option>)}
-                </select>
-              </label>
+              <select aria-label="League" value={league} onChange={(event) => go({ league: event.target.value, game: null })} className="min-h-11 rounded-full border border-border bg-card px-4 text-sm text-foreground">
+                {sport.leagues.map((item) => <option key={item}>{item}</option>)}
+              </select>
             )}
-            <label className="text-xs font-semibold text-muted-foreground">Date
-              <input aria-label="Slate date" type="date" value={date} onChange={(event) => go({ date: event.target.value, game: null })} className="mt-1 block h-11 rounded-lg border border-border bg-card px-3 text-sm text-foreground [color-scheme:dark]" />
-            </label>
-            <button type="button" onClick={() => go({ date: shift(date, 1), game: null })} className="min-h-11 rounded-lg border border-border px-3 text-sm text-foreground">Next day</button>
-            <button type="button" aria-pressed={favoritesOnly} onClick={() => go({ favorites: favoritesOnly ? null : "1" })} className={`min-h-11 rounded-lg px-3 text-sm font-semibold ${favoritesOnly ? "bg-primary text-primary-foreground" : "border border-border text-muted-foreground"}`}>My teams</button>
           </div>
           <div className="chip-row">
             {Array.from({ length: 7 }, (_, index) => {
               const day = shift(today, index);
               const label = index === 0 ? "Today" : kick(`${day}T17:00:00Z`).split(",")[0];
               return (
-                <button key={day} type="button" aria-pressed={date === day} onClick={() => go({ date: day, game: null })} className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${date === day ? "bg-primary text-primary-foreground" : "border border-border text-muted-foreground"}`}>
+                <button key={day} type="button" aria-pressed={date === day} onClick={() => go({ date: day, game: null })} className={`min-h-10 shrink-0 rounded-full px-4 text-xs font-semibold ${date === day ? "border border-primary text-primary" : "border border-border text-muted-foreground"}`}>
                   {label}
                 </button>
               );
@@ -295,76 +329,188 @@ function Desk() {
               catalog={catalog}
             />
           ) : (
-            <Board loading={loading} error={error} date={date} league={league} rows={visible} favorites={desk.favorites} snapshotFor={snapshotFor} onOpen={openGame} onStar={starTeam} />
+            <Board loading={loading} error={error} date={date} today={today} league={league} rows={visible} favorites={desk.favorites} calls={desk.calls} patterns={allPatterns} snapshotFor={snapshotFor} onOpen={openGame} onStar={starTeam} />
           )}
         </>
     </div>
   );
 }
 
-function Board({ loading, error, date, league, rows, favorites, snapshotFor, onOpen, onStar }: { loading: boolean; error: string; date: string; league: string; rows: { game: ESPNGame; baseline?: DeskRead }[]; favorites: string[]; snapshotFor: (id: string) => ReturnType<DeskState["calls"]["find"]>; onOpen: (id: string) => void; onStar: (team: string) => void }) {
-  const rank = { Strong: 3, Play: 2, Lean: 1, Pass: 0 };
-  const spotlight = rows.reduce<{ game: ESPNGame; read: DeskRead; play: ReturnType<typeof bestPlay> } | null>((best, row) => {
-    if (!row.baseline) return best;
-    const play = bestPlay(row.baseline);
-    if (play.grade !== "Strong" && play.grade !== "Play") return best;
-    if (!best) return { game: row.game, read: row.baseline, play };
-    const better = rank[play.grade] > rank[best.play.grade] || (play.grade === best.play.grade && Math.abs(row.baseline.edge) > Math.abs(best.read.edge));
-    return better ? { game: row.game, read: row.baseline, play } : best;
-  }, null);
-  const graded = rows.filter((row) => row.baseline);
-  const plays = graded.filter((row) => {
-    const grade = bestPlay(row.baseline!).grade;
-    return grade === "Strong" || grade === "Play";
-  }).length;
-  const leans = graded.filter((row) => !row.baseline!.avoid && bestPlay(row.baseline!).grade === "Lean").length;
-  const avoids = graded.filter((row) => row.baseline!.avoid).length;
+function Gauge({ value, size = 132 }: { value: number; size?: number }) {
+  const radius = 52;
+  const length = 2 * Math.PI * radius;
   return (
-    <section className="space-y-4" aria-label={`${league} board`}>
-      <div className="flex items-end justify-between gap-3">
+    <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={`${value}% confidence`}>
+      <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+        <circle cx="60" cy="60" r={radius} fill="none" strokeWidth="7" className="stroke-border" />
+        <circle cx="60" cy="60" r={radius} fill="none" strokeWidth="7" strokeLinecap="round" className="stroke-primary" strokeDasharray={length} strokeDashoffset={length * (1 - Math.max(0, Math.min(100, value)) / 100)} />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center text-center">
         <div>
-          <h2 className="font-display text-xl font-bold">{league}</h2>
-          <p className="text-xs text-muted-foreground">{date}{loading ? "" : graded.length ? ` · ${plays} plays · ${leans} leans · ${avoids} avoid` : ""}</p>
+          <p className="font-display text-3xl font-bold tabular-nums text-foreground">{Math.round(value)}%</p>
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-primary">Confidence</p>
         </div>
       </div>
-      {loading ? <p className="sr-only">Loading this slate.</p> : null}
-      {loading ? <div className="grid gap-3 lg:grid-cols-2" aria-hidden="true">{[0, 1, 2, 3].map((item) => <div key={item} className="h-44 rounded-2xl border border-border bg-card" />)}</div> : null}
-      {!loading && spotlight ? (
-        <button type="button" onClick={() => onOpen(spotlight.game.id)} className="w-full overflow-hidden rounded-2xl border border-primary/50 bg-card text-left">
-          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
-            <p className="text-xs font-bold uppercase tracking-wide text-primary">Tonight's play</p>
-            <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold uppercase ${gradeClass(spotlight.play.grade)}`}>{spotlight.play.grade} · {marketLabel(spotlight.play.market)}</span>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="font-display text-2xl font-bold tabular-nums text-primary sm:text-3xl">{value}</p>
+      <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
+    </div>
+  );
+}
+
+function Board({ loading, error, date, today, league, rows, favorites, calls, patterns, snapshotFor, onOpen, onStar }: { loading: boolean; error: string; date: string; today: string; league: string; rows: { game: ESPNGame; baseline?: DeskRead }[]; favorites: string[]; calls: DeskState["calls"]; patterns: PatternMemory; snapshotFor: (id: string) => ReturnType<DeskState["calls"]["find"]>; onOpen: (id: string) => void; onStar: (team: string) => void }) {
+  const reads = rows.map((row) => ({ game: row.game, read: snapshotFor(row.game.id)?.baseline.read ?? row.baseline })).filter((row): row is { game: ESPNGame; read: DeskRead } => Boolean(row.read));
+  const ranked = [...reads].sort((a, b) => (b.read.sim?.confidence ?? 0) - (a.read.sim?.confidence ?? 0));
+  const upcoming = ranked.filter((row) => row.game.status === "pre");
+  const featured = upcoming[0] ?? ranked[0];
+  const live = rows.filter((row) => row.game.status === "in" || row.game.status === "post");
+  const graded = calls.filter((call) => call.league === league && call.result).map((call) => call.result!.markets.find((market) => market.market === "moneyline")?.baseline).filter((mark) => mark === "hit" || mark === "miss");
+  const hits = graded.filter((mark) => mark === "hit").length;
+  const strong = [...patterns.stats.values()].filter((stat) => stat.status === "Lock" || stat.status === "Fade").sort((a, b) => Math.abs(b.shrunk - 0.5) - Math.abs(a.shrunk - 0.5) || b.n - a.n);
+  const tiers = [...patterns.tiers.entries()].filter(([, tier]) => tier.n > 0);
+  return (
+    <section className="space-y-5" aria-label={`${league} board`}>
+      <div className="relative overflow-hidden rounded-3xl border border-border bg-card">
+        <img src={heroImage.url} alt="" width={1600} height={900} fetchPriority="high" decoding="async" className="absolute inset-0 h-full w-full object-cover object-right opacity-70" />
+        <div className="absolute inset-0 bg-linear-to-r from-background via-background/85 to-transparent" />
+        <div className="relative space-y-5 px-5 py-8 sm:px-8 sm:py-10 lg:max-w-[60%]">
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-primary">{league} · {date === today ? "Today" : date}</p>
+          <h1 className="font-display text-4xl font-bold leading-[1.05] text-foreground sm:text-5xl">Every game.<br /><span className="text-primary">One clear winner.</span></h1>
+          <p className="max-w-md text-sm text-muted-foreground">The ordered read names a side for every matchup, then runs it 1,000,000 times. The confidence is the share of those runs the pick won.</p>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-5 sm:grid-cols-4">
+            <Stat label="Games on slate" value={loading ? "—" : String(rows.length)} />
+            <Stat label="Picks graded" value={String(graded.length)} />
+            <Stat label="Hit rate" value={graded.length ? `${Math.round((hits / graded.length) * 100)}%` : "—"} />
+            <Stat label="Patterns tracked" value={String(patterns.stats.size)} />
           </div>
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-4 sm:px-5">
-            <TeamMark name={spotlight.game.awayTeam} abbr={spotlight.game.awayAbbr} logo={spotlight.game.awayLogo} />
-            <p className="text-xs font-bold text-muted-foreground">AT</p>
-            <TeamMark name={spotlight.game.homeTeam} abbr={spotlight.game.homeAbbr} logo={spotlight.game.homeLogo} />
-          </div>
-          <div className="border-t border-border bg-primary/10 px-4 py-4 sm:px-5">
-            <CallLines read={spotlight.read} play={spotlight.play} large />
-          </div>
-        </button>
-      ) : null}
-      {!loading && !spotlight && rows.length ? <p className="rounded-2xl border border-border bg-card px-4 py-6 text-sm text-muted-foreground">{rows.some((row) => row.baseline) ? "No play on this slate. The leans are on the cards." : "Reading the slate."}</p> : null}
+        </div>
+      </div>
+
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-      {!loading && !rows.length ? <p className="rounded-2xl border border-border bg-card px-4 py-10 text-sm text-muted-foreground">No {league} games on this date{favorites.length ? " for your teams" : ""}.</p> : null}
-      <div className="grid gap-3 lg:grid-cols-2">
-        {rows.map((row) => {
-          const saved = snapshotFor(row.game.id);
-          return (
-            <GameCard
-              key={row.game.id}
-              game={row.game}
-              read={saved?.baseline.read ?? row.baseline}
-              locked={saved ? new Date(saved.capturedAt).toLocaleString() : ""}
-              scoreline={saved?.result ? `${saved.result.awayScore}–${saved.result.homeScore}` : ""}
-              awayOn={favorites.includes(row.game.awayTeam)}
-              homeOn={favorites.includes(row.game.homeTeam)}
-              onOpen={onOpen}
-              onStar={onStar}
-            />
-          );
-        })}
+      {loading ? <p className="sr-only">Loading this slate.</p> : null}
+      {loading ? <div className="grid gap-4 lg:grid-cols-2" aria-hidden="true">{[0, 1, 2, 3].map((item) => <div key={item} className="h-44 rounded-3xl border border-border bg-card" />)}</div> : null}
+      {!loading && !rows.length ? <p className="rounded-3xl border border-border bg-card px-5 py-10 text-sm text-muted-foreground">No {league} games on this date{favorites.length ? " for this view" : ""}.</p> : null}
+
+      {!loading && featured ? (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <button type="button" onClick={() => onOpen(featured.game.id)} className="group overflow-hidden rounded-3xl border border-primary/50 bg-card text-left transition-colors hover:border-primary">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Featured prediction</p>
+              <p className="truncate text-xs text-muted-foreground">{kick(featured.game.startTime)}</p>
+            </div>
+            <div className="grid items-center gap-5 px-5 py-6 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="min-w-0 space-y-4">
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <TeamMark name={featured.game.awayTeam} abbr={featured.game.awayAbbr} logo={featured.game.awayLogo} />
+                  <p className="text-xs font-bold text-muted-foreground">AT</p>
+                  <TeamMark name={featured.game.homeTeam} abbr={featured.game.homeAbbr} logo={featured.game.homeLogo} />
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Expected to win</p>
+                  <p className="truncate font-display text-3xl font-bold text-foreground">{featured.read.pickName}</p>
+                  {featured.read.cascade ? <p className="mt-1 text-xs text-primary">Decided by: {featured.read.cascade.deciderLabel}</p> : null}
+                </div>
+              </div>
+              {featured.read.sim ? <div className="justify-self-center"><Gauge value={featured.read.sim.confidence} /></div> : null}
+            </div>
+            <div className="flex items-center justify-between gap-3 border-t border-border bg-primary/10 px-5 py-3 text-xs">
+              <span className="text-muted-foreground">{featured.read.sim ? `${featured.read.sim.iterations.toLocaleString("en-US")} runs` : "Read saved before simulations"}</span>
+              <span className="flex items-center gap-1 font-semibold text-primary">Full read <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" /></span>
+            </div>
+          </button>
+          <div className="rounded-3xl border border-border bg-card">
+            <div className="flex items-center justify-between border-b border-border px-5 py-3">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Live scores</p>
+              <p className="text-xs text-muted-foreground">{live.length} started</p>
+            </div>
+            {live.length ? (
+              <ul className="divide-y divide-border">
+                {live.slice(0, 5).map(({ game }) => (
+                  <li key={game.id}>
+                    <button type="button" onClick={() => onOpen(game.id)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 text-left hover:bg-primary/5">
+                      <div className="min-w-0 space-y-1 text-sm">
+                        <p className="flex justify-between gap-3"><span className="truncate font-semibold">{game.awayAbbr || game.awayTeam}</span><span className="font-display font-bold tabular-nums">{game.awayScore}</span></p>
+                        <p className="flex justify-between gap-3"><span className="truncate font-semibold">{game.homeAbbr || game.homeTeam}</span><span className="font-display font-bold tabular-nums">{game.homeScore}</span></p>
+                      </div>
+                      <span className={`flex shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase ${game.status === "in" ? "text-primary" : "text-muted-foreground"}`}>{game.status === "in" ? <span className="live-pip" aria-hidden="true" /> : null}{game.status === "in" ? "Live" : "Final"}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="px-5 py-8 text-sm text-muted-foreground">No game on this slate has started yet.</p>}
+          </div>
+        </div>
+      ) : null}
+      {!loading && rows.length && !featured ? <p className="rounded-3xl border border-border bg-card px-5 py-6 text-sm text-muted-foreground">Reading the slate.</p> : null}
+
+      {!loading && rows.length ? (
+        <div className="space-y-3">
+          <div className="flex items-end justify-between gap-3">
+            <h2 className="font-display text-xl font-bold">Top predictions</h2>
+            <p className="text-xs text-muted-foreground">Highest confidence first</p>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {[...rows].sort((a, b) => ((snapshotFor(b.game.id)?.baseline.read ?? b.baseline)?.sim?.confidence ?? 0) - ((snapshotFor(a.game.id)?.baseline.read ?? a.baseline)?.sim?.confidence ?? 0)).map((row) => {
+              const saved = snapshotFor(row.game.id);
+              return (
+                <GameCard
+                  key={row.game.id}
+                  game={row.game}
+                  read={saved?.baseline.read ?? row.baseline}
+                  locked={saved ? new Date(saved.capturedAt).toLocaleString() : ""}
+                  scoreline={saved?.result ? `${saved.result.awayScore}–${saved.result.homeScore}` : ""}
+                  awayOn={favorites.includes(row.game.awayTeam)}
+                  homeOn={favorites.includes(row.game.homeTeam)}
+                  onOpen={onOpen}
+                  onStar={onStar}
+                />
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="rounded-3xl border border-border bg-card">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Pattern memory · {league}</p>
+            <p className="text-xs text-muted-foreground">{patterns.games} finished games</p>
+          </div>
+          {strong.length ? (
+            <ul className="divide-y divide-border">
+              {strong.slice(0, 8).map((stat) => (
+                <li key={stat.code} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-2.5 text-sm">
+                  <span className="min-w-0 truncate text-foreground">{patternLabel(stat.code)}</span>
+                  <span className="flex shrink-0 items-center gap-3"><span className="tabular-nums text-muted-foreground">{stat.wins}/{stat.n}</span><span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${stat.status === "Lock" ? "bg-primary text-primary-foreground" : "border border-border text-muted-foreground"}`}>{stat.status}</span></span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="px-5 py-8 text-sm text-muted-foreground">{patterns.games ? "No code has enough finished games to be called a lock or a fade yet." : "Patterns build as games on this board finish. Nothing is on file for this league yet."}</p>}
+          {tiers.length ? (
+            <div className="border-t border-border px-5 py-3">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">How each deciding tier has held</p>
+              <ul className="mt-2 grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
+                {tiers.map(([tier, value]) => <li key={tier} className="flex justify-between gap-3"><span className="truncate text-muted-foreground">{TIER_LABEL[tier as CascadeTier] ?? tier}</span><span className="tabular-nums text-foreground">{value.wins}/{value.n}</span></li>)}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+        <Link href="/sports-database" className="group relative block min-h-56 overflow-hidden rounded-3xl border border-border bg-card">
+          <img src={stadiumImage.url} alt="" width={1200} height={800} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-60 transition-opacity group-hover:opacity-75" />
+          <div className="absolute inset-0 bg-linear-to-t from-background via-background/70 to-transparent" />
+          <div className="relative flex h-full min-h-56 flex-col justify-end gap-2 p-5">
+            <span className="grid h-10 w-10 place-items-center rounded-full border border-primary/60 text-primary"><Database size={17} /></span>
+            <p className="font-display text-2xl font-bold text-foreground">Sports Database</p>
+            <p className="text-sm text-muted-foreground">Teams and people with no date on file land in Missing date automatically. Back everything up in one file.</p>
+            <span className="flex items-center gap-1 text-sm font-semibold text-primary">Open the database <ChevronRight size={15} /></span>
+          </div>
+        </Link>
       </div>
     </section>
   );
@@ -377,10 +523,21 @@ function CallLines({ read, play, large, scoreline }: { read: DeskRead; play: { s
         <p className="text-[11px] font-bold uppercase tracking-wide text-primary">Expected to win</p>
         <p className={`font-display font-bold ${large ? "text-2xl" : "text-lg"}`}>{read.pickName}</p>
       </div>
-      <div>
-        <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Read</p>
-        <p className={`font-semibold text-foreground ${large ? "text-lg" : "text-sm"}`}>{play.selection}</p>
-      </div>
+      {read.sim ? (
+        <div>
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Confidence</p>
+            <p className={`font-display font-bold tabular-nums text-primary ${large ? "text-2xl" : "text-lg"}`}>{read.sim.confidence}%</p>
+          </div>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-primary" style={{ width: `${read.sim.confidence}%` }} /></div>
+          <p className="mt-1 text-xs text-muted-foreground">{read.sim.iterations.toLocaleString("en-US")} runs{read.cascade ? ` · ${read.cascade.deciderLabel}` : ""}</p>
+        </div>
+      ) : (
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Read</p>
+          <p className={`font-semibold text-foreground ${large ? "text-lg" : "text-sm"}`}>{play.selection}</p>
+        </div>
+      )}
       {read.avoid ? <p className="text-sm font-semibold text-muted-foreground">Avoid this play. Too close to call. Leaned to win: {read.pickName}.</p> : null}
       {read.lean ? <p className="text-xs font-semibold text-primary">{read.lean}</p> : null}
       {scoreline ? <p className="text-xs text-muted-foreground">Saved {scoreline}</p> : null}
@@ -492,29 +649,6 @@ function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row
   const voteResult = useMemo(() => {
     try { return runVotes(input); } catch { return { votes: [], home: read.pick === "home" ? 1 : 0, away: read.pick === "away" ? 1 : 0 }; }
   }, [input, read.pick]);
-  const simStats = useMemo<MonteCarloStats>(() => {
-    const parseRate = (rec?: string) => {
-      const m = rec?.match(/(\d+)\s*-\s*(\d+)/);
-      if (!m) return null;
-      const w = Number(m[1]), g = w + Number(m[2]);
-      return g ? w / g : null;
-    };
-    const parseImplied = (ml?: string) => {
-      const n = Number(String(ml ?? "").replace(/[^\d.+-]/g, ""));
-      if (!Number.isFinite(n) || n === 0) return null;
-      return n > 0 ? 100 / (n + 100) : -n / (-n + 100);
-    };
-    return {
-      homeWinRate: parseRate(row.game.homeRecord),
-      awayWinRate: parseRate(row.game.awayRecord),
-      neutralSite: row.game.neutralSite ?? false,
-      league: row.game.league,
-      homeOuts: row.homeOuts.length,
-      awayOuts: row.awayOuts.length,
-      homeImplied: parseImplied(row.game.odds.moneylineHome),
-      awayImplied: parseImplied(row.game.odds.moneylineAway),
-    };
-  }, [row.game, row.homeOuts.length, row.awayOuts.length]);
   const peopleOf = (side: "home" | "away") => (input[side].people ?? []).map(p => ({
     kind: "player" as const, side, name: p.name, role: p.role, date: parseDob(p.dob), jersey: p.jersey,
   }));
@@ -544,7 +678,29 @@ function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row
       <div className={`rounded-2xl border px-4 py-4 ${read.avoid ? "border-border bg-card" : "border-primary/40 bg-primary/10"}`}>
         <CallLines read={read} play={play} large />
       </div>
-      <MonteCarloPanel vote={voteResult} homeTeam={row.game.homeTeam} awayTeam={row.game.awayTeam} stats={simStats} />
+      {read.cascade && read.sim ? (
+        <section className="rounded-2xl border border-border bg-card p-4">
+          <div className="grid items-center gap-5 sm:grid-cols-[auto_minmax(0,1fr)]">
+            <div className="justify-self-center"><Gauge value={read.sim.confidence} /></div>
+            <div className="min-w-0 space-y-2">
+              <h3 className="font-display text-lg font-bold">{read.sim.iterations.toLocaleString("en-US")} simulations</h3>
+              <p className="text-sm text-muted-foreground">{row.game.homeTeam} won {read.sim.homeWinPct}% · {row.game.awayTeam} won {read.sim.awayWinPct}%. Each run plays the same ordered read as the pick, so the simulated winner and the pick are always the same team.</p>
+              <p className="text-xs text-muted-foreground">Confidence comes from the read only. Betting lines and prices are not part of it.</p>
+            </div>
+          </div>
+          <ol className="mt-4 space-y-2 border-t border-border pt-4">
+            {read.cascade.steps.map((step, index) => (
+              <li key={`${step.tier}-${index}`} className={`rounded-xl border px-3 py-2 ${step.tier === read.cascade!.decider ? "border-primary/60 bg-primary/10" : "border-border"}`}>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="min-w-0 truncate text-sm font-semibold">{step.label}</p>
+                  <span className={`shrink-0 text-xs font-bold uppercase ${step.side ? "text-primary" : "text-muted-foreground"}`}>{step.tier === read.cascade!.decider ? "Decides · " : ""}{step.side ? (step.side === "home" ? row.game.homeAbbr || "Home" : row.game.awayAbbr || "Away") : "Even"}</span>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{step.detail}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
       <section className="grid gap-3">
         {read.markets.filter((market) => market.grade !== "Pass").map((market) => {
           const ticket = market.grade === "Strong" || market.grade === "Play";

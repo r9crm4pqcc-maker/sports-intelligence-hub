@@ -65,7 +65,7 @@ export function hourPillar(y: number, m: number, d: number, hour: number) {
   return `${STEMS[stem]} ${SIGNS[b]} (${h12(start)} – ${h12((start + 2) % 24)})`;
 }
 
-/** Healingood-style date matrix built from the GG33 number chart. */
+/** Healingood-style date matrix built from the number chart. */
 const SUITS = ["♥", "♣", "♦", "♠"];
 const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 /** Destiny Cards solar value: 55 − (2×month + day). 0 = Joker (Dec 31). */

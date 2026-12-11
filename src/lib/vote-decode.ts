@@ -105,7 +105,7 @@ export function numberRelation(a: number, b: number): "worst" | "enemy" | "soulm
   if (p(7, 11)) return "soulmate";
   if (p(3, 5) || p(3, 7)) return "friend";
   if (a === b) return "same";
-  // GG33 compatibility chart
+  // Number compatibility chart
   const x = compat(a, b).rel,
     y = compat(b, a).rel;
   if (x === "enemy" || y === "enemy") return "enemy";
@@ -267,7 +267,7 @@ export function colorFamily(name: string): ColorFamily {
   return "other";
 }
 
-/** One number for jersey resonance. Red and black are 9. Gold is 8. Green is 3. Blue/white fall back to GG33. */
+/** One number for jersey resonance. Red and black are 9. Gold is 8. Green is 3. Blue/white fall back to the color chart. */
 export function sportColorNumber(name: string): number | null {
   return learnedColorNumber(name);
 }

@@ -1,4 +1,6 @@
 import type { ESPNGame, OddsBlock } from "./espn";
+import { runCascade, simulateCascade, type CascadeResult, type CascadeSim } from "./sports-cascade";
+import { totalLean, type LedgerRow, type PatternMemory } from "./sports-patterns";
 import { compatStrength, decodeDate, westernSign } from "./sports-decode";
 import { learnedNumberRelation, type EntityProfile, type VoteResult } from "./vote-decode";
 import ratings from "./team-ratings.json";
@@ -64,6 +66,19 @@ export type DeskRead = {
   missing: string[];
   lean?: string | null;
   avoid?: boolean;
+  /** The ordered tier read behind the pick. */
+  cascade?: {
+    decider: string;
+    deciderLabel: string;
+    steps: { tier: string; label: string; side: "home" | "away" | null; detail: string }[];
+    hits: string[];
+    against: number;
+    agree: number;
+    codes: { home: string[]; away: string[] };
+    ud: number | null;
+  };
+  /** Exactly 1,000,000 runs of the same tier read; the winner always matches the pick. */
+  sim?: { iterations: number; homeWinPct: number; awayWinPct: number; confidence: number };
 };
 
 export type WeightVersion = { id: string; createdAt: string; weights: Weights };
@@ -102,9 +117,11 @@ export type DeskState = {
   candidate: WeightVersion;
   promotions: { at: string; from: string; to: string }[];
   calls: DeskSnapshot[];
+  /** Finished games logged as codes for the pattern memory. */
+  ledger?: LedgerRow[];
 };
 
-const ENGINE = 34;
+const ENGINE = 35;
 
 const NFL_WEIGHTS = {
   teamRating: 4,
@@ -418,7 +435,7 @@ function nflWeightRead(game: ESPNGame, vote: VoteResult | null, homeRate: number
   return { score, notes };
 }
 
-export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: string[], awayOuts: string[], injuryFeed: boolean, weights: Weights): DeskRead {
+export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: string[], awayOuts: string[], injuryFeed: boolean, weights: Weights, memory?: PatternMemory | null): DeskRead {
   const buckets = symbolicEdges(vote);
   const factors: FactorRead[] = [];
   const homeRate = winRate(game.homeRecord);
@@ -499,15 +516,18 @@ export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: str
       : vote
         ? `Leaned to win: ${pickName}. The factors split, so pass.`
         : "No factor separates these teams.";
-  if (game.league === "NFL") {
-    const nfl = nflWeightRead(game, vote, homeRate, awayRate);
-    if (nfl.score !== 0) {
-      pick = nfl.score > 0 ? "home" : "away";
-      pickName = pick === "home" ? game.homeTeam : game.awayTeam;
-    }
-    avoid = Math.abs(nfl.score) < 0.5;
-    grade = avoid ? "Lean" : Math.abs(nfl.score) >= 3 ? "Play" : "Lean";
-    lineWhy = avoid ? `NFL weights net ${nfl.score.toFixed(2)}. Too close. ${nfl.notes.join(" ")}` : nfl.notes.join(" ");
+  let cascade: CascadeResult | null = null;
+  let sim: CascadeSim | null = null;
+  if (vote) {
+    const rated = homeRate != null && awayRate != null && gamesPlayed(game.homeRecord) >= 4 && gamesPlayed(game.awayRecord) >= 4;
+    cascade = runCascade(vote, { homeName: game.homeTeam, awayName: game.awayTeam, neutralSite: game.neutralSite ?? false, memory, statsEdge: rated ? clamp(homeRate! - awayRate!) : null });
+    sim = cachedSim(cascade, `${game.league}|${game.id}`);
+    pick = cascade.pick;
+    pickName = pick === "home" ? game.homeTeam : game.awayTeam;
+    avoid = false;
+    grade = sim.confidence >= 70 ? "Strong" : sim.confidence >= 62 ? "Play" : "Lean";
+    const decider = cascade.steps.find((step) => step.tier === cascade!.decider);
+    lineWhy = `${cascade.deciderLabel}. ${decider?.detail ?? ""}`.trim();
   }
   const sideGap = gap == null ? null : pick === "home" ? gap : -gap;
   const sideSpread = spreadLine(game, pick);
@@ -518,14 +538,16 @@ export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: str
   const grindTempo = new Set([2, 4, 6, 22]);
   const tempoScore = (udNum != null ? (fastTempo.has(udNum) ? 2 : grindTempo.has(udNum) ? -2 : 0) : 0)
     + (domNum != null ? (fastTempo.has(domNum) ? 1 : grindTempo.has(domNum) ? -1 : 0) : 0);
-  const totalSide: "over" | "under" | "pass" = tempoScore >= 2 ? "over" : tempoScore <= -2 ? "under" : "pass";
+  const seenTotals = cascade?.ud != null ? memory?.totals.get(cascade.ud) : undefined;
+  const learnedTotal = seenTotals && seenTotals.n >= 4 ? totalLean(memory, cascade!.ud) : null;
+  const totalSide: "over" | "under" | "pass" = learnedTotal && learnedTotal.side !== "pass" ? learnedTotal.side : tempoScore >= 2 ? "over" : tempoScore <= -2 ? "under" : "pass";
   const totalGrade: Grade = totalSide === "pass" ? "Pass" : Math.abs(tempoScore) >= 3 && totalLine != null ? "Play" : "Lean";
   const totalSelection = totalSide === "pass"
     ? "No total lean"
     : totalLine != null
       ? `${totalSide === "over" ? "Over" : "Under"} ${totalLine}`
       : `Tempo leans ${totalSide === "over" ? "Over" : "Under"} (line not posted)`;
-  const totalRange = totalSide === "over"
+  const totalRange = learnedTotal && learnedTotal.side !== "pass" ? learnedTotal.detail : totalSide === "over"
     ? `Fast/volatile day tempo (UD ${udNum ?? "—"} · Day ${domNum ?? "—"}) favors scoring.`
     : totalSide === "under"
       ? `Steady/grind day tempo (UD ${udNum ?? "—"} · Day ${domNum ?? "—"}) favors defense.`
@@ -535,11 +557,16 @@ export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: str
   const edge = sideGap ?? (pick === "home" ? 0.08 : -0.08);
   const form = factors.find((factor) => factor.key === "form");
   const outsAgainst = pick === "home" ? homeOuts.length > awayOuts.length : awayOuts.length > homeOuts.length;
-  const supports = [why, ...(form && form.status === "confirmed" ? [`${form.label}: ${form.detail}`] : [])].slice(0, 3);
+  const supports = cascade && sim
+    ? [why, `${sim.iterations.toLocaleString("en-US")} runs: ${pickName} won ${sim.confidence}%.`, ...(cascade.agree ? [`${cascade.agree} lower ${cascade.agree === 1 ? "tier agrees" : "tiers agree"}.`] : []), ...cascade.hits.slice(0, 2).map((hit) => `${hit.label}: ${hit.wins}/${hit.n} in finished games.`)].slice(0, 5)
+    : [why, ...(form && form.status === "confirmed" ? [`${form.label}: ${form.detail}`] : [])].slice(0, 3);
   const risks = [
-    avoid ? `Pass. ${pickName} is only the lean.` : grade === "Play" ? "The weight is wide enough to call a play." : "One side is ahead. That is the lean.",
+    cascade
+      ? cascade.against ? `${cascade.against} lower ${cascade.against === 1 ? "tier points" : "tiers point"} the other way. Order decides, so they do not flip the pick.` : "No lower tier points the other way."
+      : avoid ? `Pass. ${pickName} is only the lean.` : "One side is ahead. That is the lean.",
+    "Officiating, injuries during the game and game variance are not in the numbers.",
     ...((vote?.notes ?? []).some((note) => note.includes("caution") && note.includes(pickName)) ? ["An enemy number on this side is a caution. It is friction, not a loss."] : []),
-    ...(fights ? [`The number read likes ${decodeName}. The record does not.`] : []),
+    ...(fights && !cascade ? [`The number read likes ${decodeName}. The record does not.`] : []),
     ...(outsAgainst ? [`The injury list is longer on ${pickName}. That list is unconfirmed.`] : []),
   ].slice(0, 4);
   const markets: MarketCall[] = [
@@ -549,7 +576,7 @@ export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: str
       side: pick,
       grade,
       featured: true,
-      range: avoid ? "Too close to stamp." : grade === "Play" ? "The play." : "The lean.",
+      range: sim ? `${sim.confidence}% of ${sim.iterations.toLocaleString("en-US")} runs.` : avoid ? "Too close to stamp." : "The lean.",
       supports,
       risks,
     },
@@ -581,9 +608,29 @@ export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: str
     factors,
     markets,
     missing: factors.filter((factor) => factor.status === "missing").map((factor) => factor.label),
-    lean: fights && decodeSide && pick !== decodeSide ? `Read · ${decodeName}` : null,
+    lean: cascade ? null : fights && decodeSide && pick !== decodeSide ? `Read · ${decodeName}` : null,
     avoid,
+    ...(cascade && sim ? {
+      cascade: { decider: cascade.decider, deciderLabel: cascade.deciderLabel, steps: cascade.steps, hits: cascade.hits.map((hit) => `${hit.label} · ${hit.status} ${hit.wins}/${hit.n}`), against: cascade.against, agree: cascade.agree, codes: cascade.codes, ud: cascade.ud },
+      sim: { iterations: sim.iterations, homeWinPct: sim.homeWinPct, awayWinPct: sim.awayWinPct, confidence: sim.confidence },
+    } : {}),
   };
+}
+
+const simCache = new Map<string, CascadeSim>();
+function cachedSim(cascade: CascadeResult, key: string): CascadeSim {
+  const id = `${key}|${cascade.chain.map((link) => `${link.side[0]}${link.hold.toFixed(4)}`).join(",")}`;
+  const hit = simCache.get(id);
+  if (hit) return hit;
+  const sim = simulateCascade(cascade, key);
+  if (simCache.size > 400) simCache.clear();
+  simCache.set(id, sim);
+  return sim;
+}
+
+function gamesPlayed(record?: string) {
+  const parts = (record ?? "").match(/\d+/g);
+  return parts ? parts.reduce((sum, part) => sum + Number(part), 0) : 0;
 }
 
 export function slateFingerprint(game: ESPNGame, homeOuts: string[], awayOuts: string[]) {
@@ -629,6 +676,7 @@ function markCall(call: MarketCall, home: number, away: number, odds: OddsBlock)
 
 export function reconcileDesk(state: DeskState, league: string, date: string, rows: { game: ESPNGame; baseline: DeskRead; candidate: DeskRead; fingerprint: string }[]) {
   const calls = state.calls.slice();
+  const ledger = (state.ledger ?? []).slice();
   let changed = false;
   for (const row of rows) {
     const id = snapshotId(league, row.game.id);
@@ -661,6 +709,15 @@ export function reconcileDesk(state: DeskState, league: string, date: string, ro
     if (index < 0 || !scores || calls[index].result) continue;
     changed = true;
     const saved = calls[index];
+    const read = saved.baseline.read;
+    if (read.cascade && read.cascade.ud != null && !ledger.some((entry) => entry.id === id)) {
+      ledger.push({
+        id, league, date: saved.date, ud: read.cascade.ud, home: read.cascade.codes.home, away: read.cascade.codes.away,
+        winner: scores.home === scores.away ? "tie" : scores.home > scores.away ? "home" : "away",
+        total: scores.home + scores.away,
+        ...(read.pick === "home" || read.pick === "away" ? { pick: read.pick, decider: read.cascade.decider } : {}),
+      });
+    }
     calls[index] = {
       ...saved,
       result: {
@@ -675,5 +732,5 @@ export function reconcileDesk(state: DeskState, league: string, date: string, ro
       },
     };
   }
-  return changed ? { ...state, calls } : state;
+  return changed ? { ...state, calls, ledger } : state;
 }

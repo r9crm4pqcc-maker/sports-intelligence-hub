@@ -20,7 +20,7 @@ export const COMPAT: Record<number, Row> = {
   33: { friendly: f([8, 5, 3]), enemy: [9] },
 };
 
-/** Relation of `b` from `a`'s row in the GG33 chart. */
+/** Relation of `b` from `a`'s row in the number chart. */
 export function compat(a: number, b: number): { rel: Rel; pct: number | null } {
   const row = COMPAT[a];
   if (!row) return { rel: "neutral", pct: null };
@@ -29,7 +29,7 @@ export function compat(a: number, b: number): { rel: Rel; pct: number | null } {
   return { rel: "neutral", pct: null };
 }
 
-/** GG33 colorology: number → colors. */
+/** Colorology: number → colors. */
 export const GG33_COLORS: Record<number, string[]> = {
   1: ["white", "grey", "gray", "beige", "crimson", "bisque"],
   3: ["yellow", "red", "neon", "lime"],
@@ -50,7 +50,7 @@ export const PRIMARY_COLOR_NUMBERS: Record<string, number[]> = {
   yellow: [11], black: [11], white: [11], grey: [28, 1], gray: [28, 1], pink: [5], brown: [9],
 };
 
-/** All GG33 numbers a color carries (multi-word names matched first, e.g. "light blue" → 22). */
+/** All numbers a color carries (multi-word names matched first, e.g. "light blue" → 22). */
 export function colorNumbers(name: string): number[] {
   const n = name.trim().toLowerCase();
   if (PRIMARY_COLOR_NUMBERS[n]) return [...PRIMARY_COLOR_NUMBERS[n]];

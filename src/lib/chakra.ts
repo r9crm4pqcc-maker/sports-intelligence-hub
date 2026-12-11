@@ -95,7 +95,7 @@ export const CHAKRAS: ChakraProfile[] = [
     rifeHz: 963,
     status: "Underactive",
     userRelevance: "KARMIC LESSON 7 — The number 7 is MISSING from your name. Crown chakra connection to higher intelligence, spiritual guidance, and 'the Matrix' coding is an area for growth. When athletes describe being 'in the zone' or 'playing out of their mind' — that is Crown chakra activation. GG33 teaches that 7 (Neptune/Ketu) connects you to the Matrix frequency.",
-    activationPractice: "Sit in silence for 5 minutes every morning — no phone, no music. Look at the night sky weekly. Learn the GG33 matrix codes. Clear quartz crystal cluster in your room. Practice 'letting go' during play — trust the training, let the Crown guide.",
+    activationPractice: "Sit in silence for 5 minutes every morning — no phone, no music. Look at the night sky weekly. Learn the matrix codes. Clear quartz crystal cluster in your room. Practice 'letting go' during play — trust the training, let the Crown guide.",
     blockSymptoms: ["Feeling disconnected from purpose", "Playing mechanically without flow", "Spiritual emptiness", "Overthinking instead of trusting"],
   },
   {
@@ -119,11 +119,11 @@ export interface ColorTherapy {
 
 export const COLOR_THERAPY: ColorTherapy[] = [
   {
-    purpose: "Daily Activation (GG33 LP1 + Birthday 8)",
+    purpose: "Daily Activation (LP1 + Birthday 8)",
     colors: [
-      { name: "Gold", hex: "#b45309", why: "LP 1/10 = Gold (GG33). Activates wealth portal and solar energy." },
-      { name: "Red", hex: "#dc2626", why: "LP 1 = Red (GG33). Sun energy. Courage, initiative, power." },
-      { name: "Black", hex: "#1a1a1a", why: "Birthday/Personality 8 = Black/Gold (GG33). Saturn. Authority." },
+      { name: "Gold", hex: "#b45309", why: "LP 1/10 = Gold. Activates wealth portal and solar energy." },
+      { name: "Red", hex: "#dc2626", why: "LP 1 = Red. Sun energy. Courage, initiative, power." },
+      { name: "Black", hex: "#1a1a1a", why: "Birthday/Personality 8 = Black/Gold. Saturn. Authority." },
       { name: "Yellow", hex: "#ca8a04", why: "Solar plexus activation. Personal Year 9 completion energy." },
     ],
   },

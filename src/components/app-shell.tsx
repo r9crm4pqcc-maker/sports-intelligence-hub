@@ -5,7 +5,7 @@ import { Layers, Trophy, Menu, X, Zap } from "lucide-react";
 
 const NAV_GROUPS = [
   { title: "Sports desk", items: [
-    { label: "Sports Prediction", icon: Trophy, href: "/sports-prediction" },
+    { label: "Dashboard", icon: Trophy, href: "/sports-prediction" },
     { label: "Sports Database", icon: Layers, href: "/sports-database" },
   ] },
 ];
@@ -62,9 +62,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2"><div className="status-dot-active" /><span className="text-[11px] font-medium text-foreground">Live Engine</span></div>
               <span className="text-[10px] font-mono text-muted-foreground">{new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
-            </div>
-            <div className="mt-2.5 pt-2.5 border-t border-border/80">
-              <p className="text-[9.5px] tracking-normal uppercase text-muted-foreground mt-0.5" data-testid="homage">#HOMAGE GG33 & CUE</p>
             </div>
           </div>
         </div>

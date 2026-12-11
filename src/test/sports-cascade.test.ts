@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import season from "@/lib/nfl-season-2026.json";
+import { CASCADE_ITERATIONS, runCascade, simulateCascade } from "@/lib/sports-cascade";
+import { chartKey, dayRel, matchupRel } from "@/lib/sports-compat-chart";
+import { buildPatternMemory, patternStatus, type LedgerRow } from "@/lib/sports-patterns";
+import { replaySeason } from "@/lib/sports-pattern-seed";
+import { runVotes } from "@/lib/vote-decode";
+
+const games = (season as any).games as any[];
+
+describe("ordered cascade", () => {
+  it("names a winner for every stored game and never passes", () => {
+    for (const item of games) {
+      const cascade = runCascade(runVotes(item.input), { homeName: item.game.homeTeam, awayName: item.game.awayTeam });
+      expect(["home", "away"]).toContain(cascade.pick);
+      expect(cascade.steps.find((step) => step.side)?.tier).toBe(cascade.decider);
+    }
+  });
+
+  it("runs exactly 1,000,000 simulations and the simulated winner matches the pick", () => {
+    expect(CASCADE_ITERATIONS).toBe(1_000_000);
+    for (const item of games.slice(0, 12)) {
+      const cascade = runCascade(runVotes(item.input), { homeName: item.game.homeTeam, awayName: item.game.awayTeam, statsEdge: cascade_edge(item) });
+      const sim = simulateCascade(cascade, item.id);
+      expect(sim.iterations).toBe(1_000_000);
+      expect(sim.homeWins + sim.awayWins).toBe(1_000_000);
+      expect(sim.simPick).toBe(cascade.pick);
+      expect(sim.confidence).toBeGreaterThan(50);
+      expect(simulateCascade(cascade, item.id).homeWins).toBe(sim.homeWins);
+    }
+  });
+
+  it("a lower tier never reverses the deciding tier", () => {
+    const vote: any = { entities: [], universalDay: { compound: 7, reduced: 7 }, dayOfMonth: { compound: 7, reduced: 7 }, yearSign: "Horse", monthSign: "Rat",
+      reads: { home: { lp: { compound: 6, reduced: 6 }, name: { compound: 7, reduced: 7 }, enemyYear: false, hits: [] }, away: { lp: { compound: 1, reduced: 1 }, name: { compound: 9, reduced: 9 }, enemyYear: false, hits: [] } } };
+    const cascade = runCascade(vote, { homeName: "Home", awayName: "Away" });
+    expect(cascade.decider).toBe("day");
+    expect(cascade.pick).toBe("away");
+  });
+});
+
+function cascade_edge(item: any) { return item.id.endsWith("1") ? -0.6 : 0.6; }
+
+describe("sports number chart", () => {
+  it("has no 2 row: a compound that reduces to 2 reads as 11, and 28 stays whole", () => {
+    expect(chartKey({ compound: 20, reduced: 11 })).toBe(11);
+    expect(chartKey({ compound: 28, reduced: 1 })).toBe(28);
+    expect(dayRel(1, 7)).toBe(1);
+    expect(dayRel(1, 9)).toBe(-1);
+    expect(matchupRel(33, 9)).toBe(1);
+    expect(matchupRel(9, 33)).toBe(-1);
+  });
+});
+
+describe("pattern memory", () => {
+  const row = (id: string, date: string, winner: "home" | "away"): LedgerRow => ({ id, league: "NFL", date, ud: 5, home: ["lp:7|ud:5"], away: ["lp:9|ud:5"], winner, total: 50 });
+  it("only counts games dated before the game being read", () => {
+    const rows = [row("a", "2026-09-01", "home"), row("b", "2026-09-08", "home"), row("c", "2026-09-15", "home")];
+    expect(buildPatternMemory(rows, "NFL", "2026-09-08").stats.get("lp:7|ud:5")?.n).toBe(1);
+    expect(buildPatternMemory(rows, "NFL").stats.get("lp:7|ud:5")?.n).toBe(3);
+  });
+  it("keeps small samples on watch instead of calling them locks", () => {
+    expect(patternStatus(2, 2)).toBe("Watching");
+    expect(patternStatus(8, 8)).toBe("Lock");
+    expect(patternStatus(8, 0)).toBe("Fade");
+  });
+  it("replays the stored season walk-forward", () => {
+    const replay = replaySeason(games);
+    expect(replay.rows.length).toBeGreaterThan(150);
+    console.log(`REPLAY ${replay.hits}/${replay.graded}`);
+    const by = new Map<string, [number, number]>();
+    for (const r of replay.rows) { if (r.winner === "tie") continue; const t = by.get(r.decider!) ?? [0, 0]; t[1]++; if (r.pick === r.winner) t[0]++; by.set(r.decider!, t); }
+    console.log(JSON.stringify([...by]));
+  });
+});

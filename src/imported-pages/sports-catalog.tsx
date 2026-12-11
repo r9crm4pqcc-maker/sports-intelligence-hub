@@ -1,4 +1,5 @@
 import { displayDate } from "@/lib/display-date";
+import { loadDesk } from "@/lib/sports-desk";
 import { UsDateInput } from "@/components/us-date-input";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -197,21 +198,25 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
     setNotice(`“${selected.name}” was deleted.`);
   }
 
-  function handleExport() {
+  async function handleExport() {
+    const desk = await loadDesk().catch(() => null);
     const payload = {
       format: "sports-database",
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       records: records.map(record => ({ ...record, date: displayDate(record.date) || null })),
+      patternLedger: desk?.ledger ?? [],
+      savedPicks: desk?.calls ?? [],
+      favorites: desk?.favorites ?? [],
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `sports-database-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `sports-database-backup-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     URL.revokeObjectURL(url);
-    setNotice("Sports database exported as JSON.");
+    setNotice("Backup saved: database records, saved picks and the pattern history, in one JSON file.");
   }
 
   return (
@@ -220,7 +225,7 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
         <SportsPageHeader eyebrow={eyebrow} title={title} description={subtitle} actions={
           <div className="flex flex-wrap items-center gap-2" data-testid="catalog-create-actions">
             <button type="button" className={subtleButton} onClick={handleExport} data-testid="export-catalog-button">
-              Export data
+              Export Database Backup (JSON)
             </button>
             {KINDS.map((kind) => (
               <button key={kind} type="button" className={kind === "team" ? accentButton : subtleButton}

@@ -48,7 +48,7 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* ─── Sports terminal: black, white and electric blue ───── */
+/* ─── Sports terminal: obsidian black and gold ───── */
 :root {
   --background: 0 0% 3%;
   --foreground: 0 0% 98%;
@@ -60,43 +60,43 @@
   --sidebar: 0 0% 4%;
   --sidebar-foreground: 240 6% 68%;
   --sidebar-border: 240 6% 13%;
-  --sidebar-primary: 212 100% 53%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 212 100% 53%;
-  --sidebar-accent-foreground: 212 100% 53%;
-  --sidebar-ring: 212 100% 53%;
+  --sidebar-primary: 43 80% 53%;
+  --sidebar-primary-foreground: 40 30% 5%;
+  --sidebar-accent: 43 80% 53%;
+  --sidebar-accent-foreground: 43 80% 53%;
+  --sidebar-ring: 43 80% 53%;
   --popover: 240 10% 8%;
   --popover-foreground: 0 0% 98%;
   --popover-border: 240 6% 18%;
-  --primary: 212 100% 54%;
-  --primary-foreground: 0 0% 100%;
-  --primary-border: 212 100% 44%;
-  --primary-glow: 212 100% 52%;
+  --primary: 43 80% 54%;
+  --primary-foreground: 40 30% 5%;
+  --primary-border: 43 80% 44%;
+  --primary-glow: 43 80% 52%;
   --secondary: 240 8% 11%;
   --secondary-foreground: 0 0% 96%;
   --secondary-border: 240 6% 18%;
   --muted: 240 8% 11%;
   --muted-foreground: 240 6% 60%;
-  --accent: 212 100% 53%;
-  --accent-foreground: 0 0% 100%;
+  --accent: 43 80% 53%;
+  --accent-foreground: 40 30% 5%;
   --destructive: 0 72% 58%;
   --destructive-foreground: 0 0% 100%;
   --destructive-border: 0 60% 40%;
   --input: 240 6% 17%;
-  --ring: 212 100% 53%;
-  --chart-1: 212 100% 53%;
+  --ring: 43 80% 53%;
+  --chart-1: 43 80% 53%;
   --chart-2: 0 0% 100%;
-  --chart-3: 212 80% 38%;
+  --chart-3: 43 70% 38%;
   --chart-4: 0 0% 70%;
-  --chart-5: 212 65% 28%;
+  --chart-5: 43 55% 28%;
 
-  --sport-mlb: 212 100% 60%;
-  --sport-soccer: 212 100% 60%;
-  --sport-nba: 212 100% 60%;
-  --sport-nfl: 212 100% 60%;
-  --sport-nhl: 212 100% 60%;
-  --sport-college: 212 100% 60%;
-  --sport-more: 212 100% 60%;
+  --sport-mlb: 43 80% 60%;
+  --sport-soccer: 43 80% 60%;
+  --sport-nba: 43 80% 60%;
+  --sport-nfl: 43 80% 60%;
+  --sport-nhl: 43 80% 60%;
+  --sport-college: 43 80% 60%;
+  --sport-more: 43 80% 60%;
 
   --badge-outline: hsl(var(--primary) / 0.4);
   --button-outline: rgba(255, 255, 255, 0.12);
@@ -147,7 +147,7 @@
   .app-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
   .app-scroll::-webkit-scrollbar-track { background: transparent; }
   .app-scroll::-webkit-scrollbar-thumb {
-    background: hsl(212 100% 48% / 0.4);
+    background: hsl(43 80% 48% / 0.4);
     border-radius: 100px;
   }
   .chip-row {
@@ -187,8 +187,8 @@
 
 /* ─── Hover-elevate helpers ──────────────────── */
 .hover-elevate { transition: background-color .2s ease, transform .2s ease; }
-.hover-elevate:hover { background-color: hsl(212 100% 48% / 0.06); }
-.active-elevate-2:active { background-color: hsl(212 100% 48% / 0.12); transform: translateY(1px); }
+.hover-elevate:hover { background-color: hsl(43 80% 48% / 0.06); }
+.active-elevate-2:active { background-color: hsl(43 80% 48% / 0.12); transform: translateY(1px); }
 
 /* ─── Cards ───────────────────────────────────────── */
 .glass-card {
@@ -236,7 +236,7 @@
   position: absolute;
   top: 0; left: 0; right: 0;
   height: 40%;
-  background: linear-gradient(180deg, hsl(212 100% 50% / 0.08), transparent);
+  background: linear-gradient(180deg, hsl(43 80% 50% / 0.08), transparent);
   border-radius: inherit;
   pointer-events: none;
 }
@@ -271,7 +271,7 @@
 .divider-blue {
   height: 1px;
   margin: 1.25rem 0;
-  background: linear-gradient(90deg, transparent, hsl(212 100% 48% / 0.35), transparent);
+  background: linear-gradient(90deg, transparent, hsl(43 80% 48% / 0.35), transparent);
 }
 
 /* ─── Page typography ─────────────────────────────── */
@@ -332,15 +332,15 @@
   width: 0.4375rem;
   height: 0.4375rem;
   border-radius: 9999px;
-  background-color: hsl(212 100% 58%);
-  box-shadow: 0 0 8px hsl(212 100% 48% / 0.65);
+  background-color: hsl(43 80% 58%);
+  box-shadow: 0 0 8px hsl(43 80% 48% / 0.65);
   animation: pulse-glow 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 .status-dot-soon {
   width: 0.4375rem;
   height: 0.4375rem;
   border-radius: 9999px;
-  background-color: hsl(212 100% 48%);
+  background-color: hsl(43 80% 48%);
 }
 @keyframes pulse-glow {
   0%, 100% { opacity: 1; }
@@ -356,9 +356,9 @@
   border-radius: 9999px;
   font-size: 0.6875rem;
   font-weight: 600;
-  background: hsl(212 100% 48% / 0.1);
-  color: hsl(212 100% 60%);
-  border: 1px solid hsl(212 80% 35% / 0.4);
+  background: hsl(43 80% 48% / 0.1);
+  color: hsl(43 80% 60%);
+  border: 1px solid hsl(43 70% 35% / 0.4);
   letter-spacing: 0;
   text-transform: uppercase;
 }
@@ -376,8 +376,8 @@
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 .input-field:focus {
-  box-shadow: 0 0 0 2px hsl(212 100% 48% / 0.25);
-  border-color: hsl(212 100% 48%);
+  box-shadow: 0 0 0 2px hsl(43 80% 48% / 0.25);
+  border-color: hsl(43 80% 48%);
   background: hsl(0 0% 8%);
 }
 
@@ -411,8 +411,8 @@
 }
 
 html { scroll-behavior: auto; }
-::selection { background: hsl(212 100% 48% / 0.35); color: hsl(212 100% 94%); }
-:focus-visible { outline: 2px solid hsl(212 100% 48% / 0.5); outline-offset: 2px; border-radius: 0.5rem; }
+::selection { background: hsl(43 80% 48% / 0.35); color: hsl(43 80% 94%); }
+:focus-visible { outline: 2px solid hsl(43 80% 48% / 0.5); outline-offset: 2px; border-radius: 0.5rem; }
 
 /* Saved theme preferences retain the same orange brand accent. */
 :root[data-theme="light"] {
@@ -421,7 +421,7 @@ html { scroll-behavior: auto; }
   --muted: 240 5% 93%; --muted-foreground: 240 5% 40%; --secondary: 240 5% 93%;
   --secondary-foreground: 240 8% 12%; --sidebar: 240 5% 95%; --sidebar-border: 240 6% 84%;
   --sidebar-foreground: 240 5% 35%; --popover: 0 0% 100%; --popover-foreground: 240 8% 12%;
-  --primary: 212 100% 31%; --ring: 212 100% 31%; --accent: 212 100% 31%;
+  --primary: 43 80% 31%; --ring: 43 80% 31%; --accent: 43 80% 31%;
   --primary-foreground: 0 0% 100%; --accent-foreground: 0 0% 100%;
 }
 :root[data-theme="light"] .glass-card,

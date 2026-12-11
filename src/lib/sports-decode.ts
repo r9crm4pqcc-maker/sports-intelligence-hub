@@ -1,4 +1,4 @@
-// ShemUniverse SportsCode — comprehensive decode for teams, players, dates,
+// SportsCode — comprehensive decode for teams, players, dates,
 // cities, and stadiums. Combines Pythagorean numerology, Western zodiac,
 // Chinese BaZi pillars (year/month/day/hour/"minute"), moon phase + sign,
 // and the 1-4-7 / 2-5-8 / 3-6-9 number trines.
@@ -313,7 +313,7 @@ export function sameTrine(a: number, b: number): boolean {
   return !!ta && !!tb && ta.name === tb.name;
 }
 
-// ─── Lifepath Compatibility Matrix (ShemUniverse spec) ────────────────────
+// ─── Lifepath Compatibility Matrix (source spec) ────────────────────
 type CompatRow = { friendly: number[]; neutral: number[]; enemy: number[] };
 export const COMPAT: Record<number, CompatRow> = {
   1:  { friendly: [11, 7, 28, 8, 2, 1],              neutral: [3, 4, 5, 6, 22, 33],              enemy: [9] },
