@@ -1,3 +1,4 @@
+import { runCascade } from "./sports-cascade";
 import { runVotes, type VoteInput } from "./vote-decode";
 import type { ESPNGame } from "./espn";
 import { resolveSportsOrder } from "./sports-layer-policy";
@@ -36,7 +37,8 @@ export function recordFinalWinners(rows: WinnerCorrection[], observations: Resul
 /** Explain the first deciding tier; outcomes never mutate the reading or its order. */
 export function reviewWinnerCorrection(row: WinnerCorrection) {
   const read = runVotes(row.input), ordered = resolveSportsOrder(read.votes);
-  const pick = read.noPlay ? null : read.pick;
+  // The ordered cascade always names a side, so a settled game is a match or a miss, never a pass.
+  const pick: "home" | "away" | null = runCascade(read, { homeName: row.input.home.name, awayName: row.input.away.name, neutralSite: row.input.neutralSite ?? false, kickoffHour: typeof row.input.hour === "number" ? row.input.hour : null }).pick;
   const status = !row.settled ? "pending" : pick === null ? "pass" : pick === row.winner ? "match" : "miss";
   return { status, pick, priority: ordered.priority, conflict: ordered.conflict,
     reasons: read.votes.filter(v => v.priority === ordered.priority).map(v => v.reason),

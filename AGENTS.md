@@ -58,3 +58,6 @@ use the editor.
 
 - Sports signals use stable kept-rule IDs and ordered resolution across boards and props; legacy weight overrides are inert. Why: removed factors and tuning cannot re-enter predictions.
 - Sports first-letter and first-vowel readings share a browser-safe ordinal digit-reduction helper across scorer and Full Decode; no full-name totals enter sports. Why: display and last-layer seasoning must use the same method.
+
+- The sports desk pick is runCascade in src/lib/sports-cascade.ts over a runVotes result; it always names a side, lower tiers never reverse a higher one, and simulateCascade's winner must equal the pick. Why: the user's final spec forbids passes and simulator mismatches.
+- Pattern memory is seeded per league from stored finished games, replayed walk-forward, and only counts games dated before the game being read. Why: a result must never grade itself.

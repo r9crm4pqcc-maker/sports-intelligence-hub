@@ -90,3 +90,15 @@ describe("pattern seeds for every league on file", () => {
     }
   });
 });
+
+describe("confidence stays honest", () => {
+  it("never climbs toward certainty just because lower tiers agree", async () => {
+    const { pickChance } = await import("@/lib/sports-cascade");
+    const agree = Array.from({ length: 8 }, () => ({ side: "home" as const, hold: 0.6, tier: "day" as const }));
+    expect(pickChance(agree)).toBeLessThan(0.75);
+    expect(pickChance(agree)).toBeGreaterThan(0.6);
+    const split = [agree[0]!, ...Array.from({ length: 6 }, () => ({ side: "away" as const, hold: 0.6, tier: "head" as const }))];
+    expect(pickChance(split)).toBeLessThan(0.6);
+    expect(pickChance(split)).toBeGreaterThanOrEqual(0.51);
+  });
+});

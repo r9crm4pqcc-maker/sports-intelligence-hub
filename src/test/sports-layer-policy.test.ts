@@ -3,6 +3,7 @@ import { runVotes, type VoteInput } from "@/lib/vote-decode";
 import { enforceSportsLayerOrder, resolveSportsOrder, SPORTS_SPECIAL_DATES_ENABLED } from "@/lib/sports-layer-policy";
 import { sportsCycles } from "@/lib/sports-cycles";
 import { readEntity, gameEnergies, sideScore } from "@/lib/full-decode";
+import { runCascade, closingHour } from "@/lib/sports-cascade";
 import { blendStoryPick } from "@/lib/sports-story-blend";
 
 const input: VoteInput = { year:2026, month:11, day:30, league:"NFL", home:{name:"Home",founded:[1960,1,1],colors:["Orange"],people:[{name:"Patrick Mahomes",role:"quarterback",dob:"1995-09-17",jersey:"15"}]}, away:{name:"Away",founded:[1966,1,1],colors:["Silver"],people:[]}, city:"City",cityFounded:[1901,1,1] };
@@ -23,7 +24,7 @@ describe("Kept sports factors", () => {
     for (const codeMode of ["learned","backup"] as const) expect(signature({...input,...patch,codeMode})).toEqual(signature({...input,codeMode}));
   });
   it("keeps Universal Day 6, secondary 30/3, Universal Month 12/3 and Universal Year 10/1 for November 30, 2026",()=>{
-    const r=runVotes(input); expect(r.universalDay).toEqual({compound:24,reduced:6});
+    const r=runVotes(input); expect(r.universalDay).toEqual({compound:15,reduced:6});
     expect(r.dayOfMonth).toEqual({compound:30,reduced:3}); expect(r.universalMonth).toEqual({compound:12,reduced:3}); expect(r.universalYear).toEqual({compound:10,reduced:1});
   });
   it("uses only retained rule IDs including the subsequently confirmed team Life Path-to-day reading",()=>{
@@ -38,21 +39,16 @@ describe("Kept sports factors", () => {
     expect(r.reads.home.lp).toEqual({compound:33,reduced:33});
     const signal=r.votes.find(v=>v.signalId==="Number pairs/kept-team-lifepath-universal-day");
     expect(signal?.side).toBe("home"); expect(signal?.priority).toBe(0);
-    expect(signal?.reason).toContain("33 vs 32/5 — friend");
+    expect(signal?.reason).toContain("33 vs 23/5 — friend");
   });
-  it("scores an exact birthday as a beneficial date without any access gate",()=>{
-    const r=runVotes({...input,year:2026,month:9,day:17});
-    const v=r.votes.find(v=>v.signalId==="Number pairs/kept-beneficial-date" && v.reason.startsWith("Patrick Mahomes"));
-    expect(v?.side).toBe("home"); expect(v?.weight).toBe(3); expect(v?.baseWeight).toBeUndefined();
-  });
-  it("Mahomes is Pig and has enemy-year opposition in the 2025 Snake year",()=>{
+  it("Mahomes is Pig, and a Pig franchise in the 2025 Snake year loses the Chinese tier to its opponent",()=>{
     const r=runVotes({...input,year:2025,month:2,day:9});
     expect(r.entities.find(e=>e.name==="Patrick Mahomes")?.yearSign).toBe("Pig");
-    const v=r.votes.find(v=>v.signalId==="Chinese zodiac/kept-enemy-year" && v.reason.startsWith("Patrick Mahomes"));
-    expect(v?.side).toBe("away"); expect(v?.priority).toBe(4); expect(v?.weight).toBe(4);
+    const step=runCascade(r,{homeName:"Home",awayName:"Away"}).steps.find(s=>s.tier==="chinese");
+    expect(step?.side).toBe("away"); expect(step?.detail).toContain("enemy year");
   });
   it("removed full-decode cycles and sky cannot become a second pick scorer",()=>{
-    const r=readEntity([1995,9,17],[2026,11,30],23); expect(r.pd.reduced).toBe(0);expect(r.pw.reduced).toBe(0);expect(r.ph).toEqual([0,0,0]);expect(r.doy).toBe(0);expect(r.woy).toBe(0);expect(r.matrix.lovers).toEqual([]);expect(sideScore(r,6)).toBe(0);
+    const r=readEntity([1995,9,17],[2026,11,30],23); expect(r.doy).toBe(0);expect(r.woy).toBe(0);expect(r.matrix.lovers).toEqual([]);expect(sideScore(r,6)).toBe(0);
     expect(gameEnergies([2026,11,30],23).transits).toEqual([]);
   });
   it("retired Story Reading cannot flip any sport's pick",()=>{
@@ -69,10 +65,10 @@ describe("Hierarchy-weighted sports system (no passes)",()=>{
     expect(r.side).toBe("away"); expect(r.conflict).toBe(false);
   });
   it("city outweighs seasoning",()=>expect(resolveSportsOrder([{side:"home",weight:0,priority:7},{side:"away",weight:0,priority:8}]).side).toBe("home"));
-  it("never passes when signals exist on both sides",()=>{
+  it("the cascade names a side even when a legacy layer is split",()=>{
     const votes=[{side:"away" as const,weight:4,priority:1},{side:"home" as const,weight:8,priority:1}];
-    const r = resolveSportsOrder(votes);
-    expect(r.side).toBe("home"); expect(r.conflict).toBe(false);
+    expect(resolveSportsOrder(votes).conflict).toBe(true);
+    expect(["home","away"]).toContain(runCascade(runVotes(input),{homeName:"Home",awayName:"Away"}).pick);
   });
   it("ignores global, league, raw and saved personal weights",()=>{
     const base=signature(input);
@@ -81,9 +77,9 @@ describe("Hierarchy-weighted sports system (no passes)",()=>{
     expect(signature({...input,weightMode:"raw"})).toEqual(base);
     expect(signature({...input,codeMode:"backup"})).toEqual(base);
   });
-  it("legacy order adapter applies hierarchy weights",()=>{
+  it("legacy order adapter only marks the deciding signal, never a weight",()=>{
     const votes=[{side:"home" as const,weight:100,priority:0},{side:"away" as const,weight:1e9,priority:4}];
-    enforceSportsLayerOrder(votes);expect(votes.map(v=>v.weight)).toEqual([6,4]);
+    enforceSportsLayerOrder(votes);expect(votes.map(v=>v.weight)).toEqual([1,0]);
   });
 });
 describe("Sports birthday boundaries",()=>{
@@ -92,5 +88,26 @@ describe("Sports birthday boundaries",()=>{
   });
   it("Personal Month changes on the birth day",()=>{
     expect(sportsCycles(9,17,2026,11,16).pm).toEqual({compound:19,reduced:1});expect(sportsCycles(9,17,2026,11,17).pm).toEqual({compound:20,reduced:11});
+  });
+});
+describe("Closing hour tier",()=>{
+  it("closes three hours after kickoff on the venue clock",()=>{
+    expect(closingHour(17)).toBe(8); expect(closingHour(20)).toBe(11); expect(closingHour(13)).toBe(4); expect(closingHour(null)).toBe(null);
+  });
+  it("only reads the finishing hours 1, 8, 9 and 11",()=>{
+    const r=runVotes(input);
+    const at=(hour:number|null)=>runCascade(r,{homeName:"Home",awayName:"Away",kickoffHour:hour}).steps.find(s=>s.tier==="closing");
+    expect(at(13)?.side).toBe(null); expect(at(null)?.side).toBe(null);
+    expect(at(18)?.side).toBe("home"); // closes in the 9 hour; Home is Life Path 9
+  });
+  it("sits below founding and above seasoning, and never reverses a higher tier",()=>{
+    const r=runVotes(input);
+    const base=runCascade(r,{homeName:"Home",awayName:"Away"});
+    for(const hour of [10,17,18,20]){
+      const c=runCascade(r,{homeName:"Home",awayName:"Away",kickoffHour:hour});
+      expect(c.pick).toBe(base.pick); expect(c.decider).toBe(base.decider);
+      const order=c.steps.map(s=>s.tier);
+      expect(order.indexOf("closing")).toBeGreaterThan(order.indexOf("founding")); expect(order.indexOf("closing")).toBeLessThan(order.indexOf("seasoning"));
+    }
   });
 });

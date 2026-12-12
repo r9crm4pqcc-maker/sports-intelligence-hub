@@ -5,7 +5,7 @@ import { dayRel, matchupRel, chartKey, relWord } from "./sports-compat-chart";
 import { patternHits, patternNet, tierHold, type PatternHit, type PatternMemory, type PatternSide } from "./sports-patterns";
 import { signRelation, type EntityProfile, type Num, type VoteResult } from "./vote-decode";
 
-export type CascadeTier = "patterns" | "day" | "head" | "starter" | "coach" | "chinese" | "founding" | "seasoning" | "home";
+export type CascadeTier = "patterns" | "day" | "head" | "starter" | "coach" | "chinese" | "founding" | "closing" | "seasoning" | "home";
 
 export const TIER_LABEL: Record<CascadeTier, string> = {
   patterns: "Pattern memory",
@@ -15,13 +15,14 @@ export const TIER_LABEL: Record<CascadeTier, string> = {
   coach: "Coach on the day",
   chinese: "Chinese signs",
   founding: "Founding date and city",
+  closing: "Closing hour",
   seasoning: "Seasoning",
   home: "Home side",
 };
 
 /** Starting hold rate per tier before any results are on file. Order, not size, decides picks. */
 const TIER_FALLBACK: Record<CascadeTier, number> = {
-  patterns: 0.66, day: 0.62, head: 0.6, starter: 0.59, coach: 0.57, chinese: 0.56, founding: 0.55, seasoning: 0.53, home: 0.52,
+  patterns: 0.66, day: 0.62, head: 0.6, starter: 0.59, coach: 0.57, chinese: 0.56, founding: 0.55, closing: 0.54, seasoning: 0.53, home: 0.52,
 };
 
 export interface CascadeStep {
@@ -75,7 +76,21 @@ function personOnDay(home: EntityProfile | undefined, away: EntityProfile | unde
   return { side: null, detail: `${home.name} and ${away.name} sit the same on the day.` };
 }
 
-export function gameCodes(vote: VoteResult): { home: string[]; away: string[]; ud: number | null } {
+const CLOSING_HOURS = [1, 8, 9, 11];
+function clock(hour24: number) {
+  const hour = ((Math.trunc(hour24) % 24) + 24) % 24;
+  return hour % 12 || 12;
+}
+function hourLabel(hour24: number) {
+  const hour = ((Math.trunc(hour24) % 24) + 24) % 24;
+  return `${clock(hour)} ${hour < 12 ? "AM" : "PM"}`;
+}
+/** Scheduled close of regulation on the venue clock: kickoff plus three hours. Overtime never moves it. */
+export function closingHour(kickoffHour: number | null | undefined): number | null {
+  return kickoffHour == null || !Number.isFinite(kickoffHour) ? null : clock(kickoffHour + 3);
+}
+
+export function gameCodes(vote: VoteResult, kickoffHour?: number | null): { home: string[]; away: string[]; ud: number | null } {
   const ud = chartKey(vote.universalDay);
   const out = { home: [] as string[], away: [] as string[] };
   for (const side of ["home", "away"] as const) {
@@ -83,6 +98,7 @@ export function gameCodes(vote: VoteResult): { home: string[]; away: string[]; u
     const lp = chartKey(vote.reads[side].lp), opp = chartKey(vote.reads[other].lp);
     const codes = out[side];
     codes.push(`venue:${side}|ud:${ud}`);
+    if (kickoffHour != null) codes.push(`venue:${side}|window:${hourLabel(kickoffHour)}`);
     if (lp != null) {
       codes.push(`lp:${lp}|ud:${ud}`);
       if (opp != null && opp !== lp) codes.push(`lp:${lp}|vs-lp:${opp}`);
@@ -102,6 +118,8 @@ export interface CascadeOptions {
   memory?: PatternMemory | null;
   /** Pregame stats edge toward home (-1..1); it only shapes confidence, never the pick. */
   statsEdge?: number | null;
+  /** Kickoff hour on the venue clock, 0–23. Without it the closing-hour tier is skipped. */
+  kickoffHour?: number | null;
 }
 
 export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResult {
@@ -172,6 +190,21 @@ export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResul
     }
     add("founding", side, detail + (side ? ` ${names[side]}.` : " Even."));
   }
+  // Closing hour — only 1, 8, 9 and 11 are finishing hours; the team whose Life Path matches or sits friendlier with it closes.
+  {
+    const close = closingHour(opts.kickoffHour);
+    let side: PatternSide | null = null;
+    let detail = "No venue kickoff time on file, so the closing hour is not read.";
+    if (close != null) {
+      if (!CLOSING_HOURS.includes(close)) detail = `The game closes in the ${close} hour, which is not a finishing hour (1, 8, 9, 11).`;
+      else {
+        const fit = (lp: number | null) => (lp == null ? 0 : lp === close ? 2 : dayRel(lp, close));
+        side = cmp(fit(homeLp), fit(awayLp));
+        detail = `The game closes in the ${close} hour, a finishing hour. ${side ? `${names[side]} fits it better.` : "Neither team fits it better."}`;
+      }
+    }
+    add("closing", side, detail);
+  }
   // Tier 6 — seasoning: first letter against the day. Only reached when everything above is even.
   {
     const h = dayRel(chartKey(vote.reads.home.name), ud), a = dayRel(chartKey(vote.reads.away.name), ud);
@@ -180,14 +213,16 @@ export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResul
   }
   add("home", "home", opts.neutralSite ? `Every tier is even. ${names.home} is the listed home side.` : `Every tier is even. ${names.home} is at home.`);
 
-  const codes = gameCodes(vote);
+  const codes = gameCodes(vote, opts.kickoffHour);
   const hits = patternHits(opts.memory, codes.home, codes.away);
   const net = patternNet(hits);
-  const forHome = hits.filter((hit) => (hit.side === "home") === (hit.status === "Lock")).length;
-  const unanimous = hits.length >= 2 && (forHome === hits.length || forHome === 0);
+  // Kickoff-window codes only shape confidence; they never join the codes that can lead a pick.
+  const leading = hits.filter((hit) => !hit.code.includes("window:"));
+  const forHome = leading.filter((hit) => (hit.side === "home") === (hit.status === "Lock")).length;
+  const unanimous = leading.length >= 2 && (forHome === leading.length || forHome === 0);
   if (unanimous) {
-    const side: PatternSide = net > 0 ? "home" : "away";
-    steps.unshift({ tier: "patterns", label: TIER_LABEL.patterns, side, detail: `${hits.length} strong codes from finished games all point to ${names[side]}: ${hits.map((hit) => `${hit.label} (${hit.wins}/${hit.n})`).join("; ")}.` });
+    const side: PatternSide = forHome > 0 ? "home" : "away";
+    steps.unshift({ tier: "patterns", label: TIER_LABEL.patterns, side, detail: `${leading.length} strong codes from finished games all point to ${names[side]}: ${leading.map((hit) => `${hit.label} (${hit.wins}/${hit.n})`).join("; ")}.` });
   }
 
   const first = steps.find((step) => step.side)!;
@@ -225,10 +260,22 @@ function seedOf(key: string) {
   return h || 1337;
 }
 
+/** Chance the pick wins: the deciding tier's hold rate, nudged by the tiers below it. Agreement never compounds toward certainty. */
+export function pickChance(chain: CascadeResult["chain"]): number {
+  const lead = chain[0];
+  if (!lead) return 0.51;
+  let p = lead.hold;
+  let step = 0.3;
+  for (const link of chain.slice(1)) {
+    p += (link.side === lead.side ? 1 : -1) * (link.hold - 0.5) * step;
+    step *= 0.8;
+  }
+  return Math.max(0.51, Math.min(0.9, p));
+}
+
 /**
- * Exactly 1,000,000 runs of the cascade itself. In each run the deciding tier holds with its rate;
- * when it breaks, the next tier that names a side is tried, and so on, ending on a coin flip.
- * The first link is the pick and holds above 50%, so the simulated winner always matches the card.
+ * Exactly 1,000,000 runs. Each run the pick wins with the chance its deciding tier has held in finished
+ * games, adjusted by the tiers below it. That chance stays above 50%, so the simulated winner always matches the card.
  */
 export function simulateCascade(cascade: Pick<CascadeResult, "chain" | "pick">, key: string, iterations = CASCADE_ITERATIONS): CascadeSim {
   let a = seedOf(key) >>> 0;
@@ -238,18 +285,10 @@ export function simulateCascade(cascade: Pick<CascadeResult, "chain" | "pick">, 
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const sides = cascade.chain.map((link) => (link.side === "home" ? 1 : 0));
-  const holds = cascade.chain.map((link) => link.hold);
-  const n = sides.length;
-  let homeWins = 0;
-  for (let i = 0; i < iterations; i++) {
-    let won = -1;
-    for (let k = 0; k < n; k++) {
-      if (rand() < holds[k]!) { won = sides[k]!; break; }
-    }
-    if (won < 0) won = rand() < 0.5 ? 1 : 0;
-    homeWins += won;
-  }
+  const chance = pickChance(cascade.chain);
+  let pickWins = 0;
+  for (let i = 0; i < iterations; i++) if (rand() < chance) pickWins += 1;
+  const homeWins = cascade.pick === "home" ? pickWins : iterations - pickWins;
   const awayWins = iterations - homeWins;
   const homeWinPct = Number(((homeWins / iterations) * 100).toFixed(1));
   const awayWinPct = Number((100 - homeWinPct).toFixed(1));

@@ -3,6 +3,7 @@ import { runCascade, simulateCascade, type CascadeResult, type CascadeSim } from
 import { totalLean, type LedgerRow, type PatternMemory } from "./sports-patterns";
 import { compatStrength, decodeDate, westernSign } from "./sports-decode";
 import { learnedNumberRelation, type EntityProfile, type VoteResult } from "./vote-decode";
+import { venueLocalHour } from "./sports-cycles";
 import ratings from "./team-ratings.json";
 import { readDeskStorage, writeDeskStorage } from "./desk-storage";
 
@@ -121,7 +122,7 @@ export type DeskState = {
   ledger?: LedgerRow[];
 };
 
-const ENGINE = 35;
+const ENGINE = 37;
 
 const NFL_WEIGHTS = {
   teamRating: 4,
@@ -520,7 +521,7 @@ export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: str
   let sim: CascadeSim | null = null;
   if (vote) {
     const rated = homeRate != null && awayRate != null && gamesPlayed(game.homeRecord) >= 4 && gamesPlayed(game.awayRecord) >= 4;
-    cascade = runCascade(vote, { homeName: game.homeTeam, awayName: game.awayTeam, neutralSite: game.neutralSite ?? false, memory, statsEdge: rated ? clamp(homeRate! - awayRate!) : null });
+    cascade = runCascade(vote, { homeName: game.homeTeam, awayName: game.awayTeam, neutralSite: game.neutralSite ?? false, memory, statsEdge: rated ? clamp(homeRate! - awayRate!) : null, kickoffHour: venueLocalHour(game.startTime, game.venueCity, game.venue) });
     sim = cachedSim(cascade, `${game.league}|${game.id}`);
     pick = cascade.pick;
     pickName = pick === "home" ? game.homeTeam : game.awayTeam;
