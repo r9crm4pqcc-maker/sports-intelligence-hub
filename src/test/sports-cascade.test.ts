@@ -73,3 +73,20 @@ describe("pattern memory", () => {
     console.log(JSON.stringify([...by]));
   });
 });
+
+describe("pattern seeds for every league on file", () => {
+  it("replays each league walk-forward and never mixes leagues", async () => {
+    const { loadPatternSeeds } = await import("@/lib/sports-pattern-seed");
+    const seeds = await loadPatternSeeds();
+    expect(seeds.size).toBeGreaterThan(1);
+    const ids = new Set<string>();
+    for (const [league, replay] of seeds) {
+      console.log(`SEED ${league} ${replay.hits}/${replay.graded} rows ${replay.rows.length}`);
+      for (const row of replay.rows) {
+        expect(row.league).toBe(league);
+        expect(ids.has(row.id)).toBe(false);
+        ids.add(row.id);
+      }
+    }
+  });
+});

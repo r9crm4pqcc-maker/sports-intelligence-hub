@@ -6,7 +6,7 @@ import { buildSportsInput } from "@/lib/sports-matchup";
 import { runVotes } from "@/lib/vote-decode";
 import { ingestSportsFeed, useSportsCatalog } from "@/lib/sports-catalog";
 import { buildPatternMemory, patternLabel, type LedgerRow, type PatternMemory } from "@/lib/sports-patterns";
-import { loadNflSeed } from "@/lib/sports-pattern-seed";
+import { loadPatternSeeds } from "@/lib/sports-pattern-seed";
 import { TIER_LABEL, type CascadeTier } from "@/lib/sports-cascade";
 import heroImage from "@/assets/sauce-hero.jpg.asset.json";
 import stadiumImage from "@/assets/sauce-stadium.jpg.asset.json";
@@ -130,12 +130,12 @@ function Desk() {
   const [seed, setSeed] = useState<LedgerRow[]>([]);
   const [query, setQuery] = useState("");
   useEffect(() => {
-    if (league !== "NFL") return;
     let cancelled = false;
-    void loadNflSeed().then((replay) => { if (!cancelled) setSeed(replay.rows); }).catch(() => undefined);
+    setSeed([]);
+    void loadPatternSeeds().then((seeds) => { if (!cancelled) setSeed(seeds.get(league)?.rows ?? []); }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [league]);
-  const ledger = useMemo(() => [...(league === "NFL" ? seed : []), ...(desk.ledger ?? [])], [league, seed, desk.ledger]);
+  const ledger = useMemo(() => [...seed, ...(desk.ledger ?? [])], [seed, desk.ledger]);
   // The memory behind a pick only holds games dated before the slate, so a result never grades itself.
   const memory = useMemo(() => buildPatternMemory(ledger, league, date), [ledger, league, date]);
   const allPatterns = useMemo(() => buildPatternMemory(ledger, league), [ledger, league]);

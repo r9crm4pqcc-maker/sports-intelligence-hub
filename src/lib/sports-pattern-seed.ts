@@ -38,9 +38,32 @@ export function replaySeason(games: SeasonGame[], league = "NFL"): SeedReplay {
   return { rows, graded, hits };
 }
 
-let cached: Promise<SeedReplay> | null = null;
-/** Loaded once per session, off the first paint. */
-export function loadNflSeed(): Promise<SeedReplay> {
-  cached ??= import("./nfl-season-2026.json").then((mod) => replaySeason(((mod.default ?? mod) as { games: SeasonGame[] }).games));
+type GamesFile = { games: SeasonGame[] };
+type DaysFile = { days: { rows: (SeasonGame & { league: string })[] }[] };
+
+let cached: Promise<Map<string, SeedReplay>> | null = null;
+/** Finished games on file, replayed per league. Loaded once per session, off the first paint. */
+export function loadPatternSeeds(): Promise<Map<string, SeedReplay>> {
+  cached ??= Promise.all([import("./nfl-season-2026.json"), import("./sports-backtest-history.json")]).then(([season, history]) => {
+    const byLeague = new Map<string, SeasonGame[]>();
+    const seen = new Set<string>();
+    const add = (league: string, game: SeasonGame) => {
+      const key = `${league}|${game.id}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const list = byLeague.get(league) ?? [];
+      list.push(game);
+      byLeague.set(league, list);
+    };
+    for (const game of ((season.default ?? season) as unknown as GamesFile).games) add("NFL", game);
+    for (const day of ((history.default ?? history) as unknown as DaysFile).days) for (const row of day.rows) add(row.league, row);
+    const out = new Map<string, SeedReplay>();
+    for (const [league, games] of byLeague) out.set(league, replaySeason(games, league));
+    return out;
+  });
   return cached;
+}
+
+export function loadNflSeed(): Promise<SeedReplay> {
+  return loadPatternSeeds().then((seeds) => seeds.get("NFL") ?? { rows: [], graded: 0, hits: 0 });
 }
