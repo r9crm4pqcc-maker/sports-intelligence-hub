@@ -517,7 +517,7 @@ export function buildSportsInput(game: ESPNGame, year: number, month: number, da
     ? "quarterback"
     : league === "MLB"
       ? "pitcher"
-      : "player";
+      : league === "NHL" ? "goalie" : "player";
   const teamLeaderName = (side: "home" | "away", teamName: string) => {
     if (keyRole !== "player") return undefined;
     const listedKeyPlayer = preferredKeyPlayerForTeam(teamName, league);

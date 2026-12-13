@@ -1,3 +1,4 @@
+import { soccerMirrorWarning, type PositionInjury } from "./sports-final-rules";
 import type { ESPNGame, OddsBlock } from "./espn";
 import { runCascade, simulateCascade, type CascadeResult, type CascadeSim } from "./sports-cascade";
 import { totalLean, type LedgerRow, type PatternMemory } from "./sports-patterns";
@@ -122,7 +123,7 @@ export type DeskState = {
   ledger?: LedgerRow[];
 };
 
-const ENGINE = 37;
+const ENGINE = 38;
 
 const NFL_WEIGHTS = {
   teamRating: 4,
@@ -436,7 +437,7 @@ function nflWeightRead(game: ESPNGame, vote: VoteResult | null, homeRate: number
   return { score, notes };
 }
 
-export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: string[], awayOuts: string[], injuryFeed: boolean, weights: Weights, memory?: PatternMemory | null): DeskRead {
+export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: string[], awayOuts: string[], injuryFeed: boolean, weights: Weights, memory?: PatternMemory | null, injuries?: { home: PositionInjury[]; away: PositionInjury[] }): DeskRead {
   const buckets = symbolicEdges(vote);
   const factors: FactorRead[] = [];
   const homeRate = winRate(game.homeRecord);
@@ -521,7 +522,7 @@ export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: str
   let sim: CascadeSim | null = null;
   if (vote) {
     const rated = homeRate != null && awayRate != null && gamesPlayed(game.homeRecord) >= 4 && gamesPlayed(game.awayRecord) >= 4;
-    cascade = runCascade(vote, { homeName: game.homeTeam, awayName: game.awayTeam, neutralSite: game.neutralSite ?? false, memory, statsEdge: rated ? clamp(homeRate! - awayRate!) : null, kickoffHour: venueLocalHour(game.startTime, game.venueCity, game.venue) });
+    cascade = runCascade(vote, { homeName: game.homeTeam, awayName: game.awayTeam, neutralSite: game.neutralSite ?? false, injuries, college: /College/.test(game.league), memory, statsEdge: rated ? clamp(homeRate! - awayRate!) : null, kickoffHour: venueLocalHour(game.startTime, game.venueCity, game.venue) });
     sim = cachedSim(cascade, `${game.league}|${game.id}`);
     pick = cascade.pick;
     pickName = pick === "home" ? game.homeTeam : game.awayTeam;
@@ -554,6 +555,7 @@ export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: str
       ? `Steady/grind day tempo (UD ${udNum ?? "—"} · Day ${domNum ?? "—"}) favors defense.`
       : "Mixed day tempo — no total edge.";
   const spreadGrade: Grade = sideSpread == null ? "Pass" : !avoid && grade === "Play" ? "Play" : "Lean";
+  if (vote && soccerMirrorWarning(game.league, vote)) factors.push({ key: "mirror-draw", family: "symbolic", label: "Soccer draw watch", edge: null, detail: "Matching team Life Paths: mirror-day draw caution. The side pick is a two-way lean, not a calibrated three-way forecast.", status: "unconfirmed" });
   const why = lineWhy;
   const edge = sideGap ?? (pick === "home" ? 0.08 : -0.08);
   const form = factors.find((factor) => factor.key === "form");

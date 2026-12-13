@@ -1,13 +1,17 @@
 // The ordered sports cascade: every game resolves to a winner. Tiers are read top-down and the
 // first tier that names a side decides. Lower tiers never reverse a higher one. Pattern memory
 // (real finished games only) can overrule the order only when its strong codes all agree.
+import { jerseyAlchemy, sevenDayInjuryCount, collegeUsageRead, type PositionInjury } from "./sports-final-rules";
+import { sportsNameReading } from "./sports-name-reading";
 import { dayRel, matchupRel, chartKey, relWord } from "./sports-compat-chart";
 import { patternHits, patternNet, tierHold, type PatternHit, type PatternMemory, type PatternSide } from "./sports-patterns";
 import { signRelation, type EntityProfile, type Num, type VoteResult } from "./vote-decode";
 
-export type CascadeTier = "patterns" | "day" | "head" | "starter" | "coach" | "chinese" | "founding" | "closing" | "seasoning" | "home";
+export type CascadeTier = "injury" | "college" | "patterns" | "day" | "head" | "starter" | "coach" | "chinese" | "founding" | "closing" | "seasoning" | "home";
 
 export const TIER_LABEL: Record<CascadeTier, string> = {
+  injury: "7-day positional injury filter",
+  college: "Top-two usage scorers",
   patterns: "Pattern memory",
   day: "Universal Day and team Life Path",
   head: "Head-to-head chart",
@@ -22,7 +26,7 @@ export const TIER_LABEL: Record<CascadeTier, string> = {
 
 /** Starting hold rate per tier before any results are on file. Order, not size, decides picks. */
 const TIER_FALLBACK: Record<CascadeTier, number> = {
-  patterns: 0.66, day: 0.62, head: 0.6, starter: 0.59, coach: 0.57, chinese: 0.56, founding: 0.55, closing: 0.54, seasoning: 0.53, home: 0.52,
+  injury: 0.55, college: 0.57, patterns: 0.66, day: 0.62, head: 0.6, starter: 0.59, coach: 0.57, chinese: 0.56, founding: 0.55, closing: 0.54, seasoning: 0.53, home: 0.52,
 };
 
 export interface CascadeStep {
@@ -120,6 +124,9 @@ export interface CascadeOptions {
   statsEdge?: number | null;
   /** Kickoff hour on the venue clock, 0–23. Without it the closing-hour tier is skipped. */
   kickoffHour?: number | null;
+  injuries?: { home: PositionInjury[]; away: PositionInjury[] };
+  college?: boolean;
+  usageLeaders?: { home: string[]; away: string[] };
 }
 
 export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResult {
@@ -129,6 +136,11 @@ export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResul
   const steps: CascadeStep[] = [];
   const add = (tier: CascadeTier, side: PatternSide | null, detail: string) => steps.push({ tier, label: TIER_LABEL[tier], side, detail });
 
+  if (opts.injuries && ud === 7) {
+    const h = sevenDayInjuryCount(ud, opts.injuries.home), a = sevenDayInjuryCount(ud, opts.injuries.away);
+    const side = (h >= 2) !== (a >= 2) ? (h >= 2 ? "away" : "home") : null;
+    add("injury", side, `User 7-day filter: ${h} home and ${a} away OL/DB players listed Out. Two or more triggers a fade; the reported 83.3% has not been independently verified.`);
+  }
   // Tier 1 — team Life Path on the Universal Day; an even read goes to the secondary (calendar) day.
   {
     const h = dayRel(homeLp, ud), a = dayRel(awayLp, ud);
@@ -151,9 +163,16 @@ export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResul
   // Tier 3 — starter, then coach.
   {
     const s = personOnDay(person(vote, "home", STARTER_ROLES), person(vote, "away", STARTER_ROLES), ud, "starter", names);
-    add("starter", s.side, s.detail);
     const c = personOnDay(person(vote, "home", COACH_ROLES), person(vote, "away", COACH_ROLES), ud, "coach", names);
-    add("coach", c.side, c.detail);
+    if (opts.college) {
+      add("coach", c.side, c.detail);
+      const h = collegeUsageRead(vote.entities.filter(e => e.side === "home"), opts.usageLeaders?.home ?? [], ud);
+      const a = collegeUsageRead(vote.entities.filter(e => e.side === "away"), opts.usageLeaders?.away ?? [], ud);
+      add("college", h.fit == null || a.fit == null ? null : cmp(h.fit, a.fit), h.fit == null || a.fit == null ? "Top-two usage scorers or approved birthdays are missing; roster order is not usage order." : `Top-two usage day alignment: home ${h.fit}, away ${a.fit}.`);
+    } else {
+      add("starter", s.side, s.detail);
+      add("coach", c.side, c.detail);
+    }
   }
   // Tier 4 — Chinese layer: enemy year is the heaviest thing in it, then sign against the game year and month.
   {
@@ -208,8 +227,11 @@ export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResul
   // Tier 6 — seasoning: first letter against the day. Only reached when everything above is even.
   {
     const h = dayRel(chartKey(vote.reads.home.name), ud), a = dayRel(chartKey(vote.reads.away.name), ud);
-    const side = cmp(h, a);
-    add("seasoning", side, `First letters: ${names.home} ${show(vote.reads.home.name)}, ${names.away} ${show(vote.reads.away.name)} on a ${ud} day.${side ? ` ${names[side]}.` : " Even."}`);
+    const hv = sportsNameReading(names.home).firstVowel, av = sportsNameReading(names.away).firstVowel;
+    const jerseyFit = (side: PatternSide) => vote.entities.filter(e => e.side === side && e.jersey).reduce((s, e) => s + dayRel(jerseyAlchemy(e.jersey), ud), 0);
+    const side = !vote.reads.home.name || !vote.reads.away.name ? null : cmp(h, a) ?? cmp(dayRel(chartKey(hv), ud), dayRel(chartKey(av), ud)) ?? cmp(jerseyFit("home"), jerseyFit("away"));
+    const jerseys = vote.entities.filter(e => e.jersey).map(e => `${e.name} #${e.jersey}→${jerseyAlchemy(e.jersey)}`).join("; ");
+    add("seasoning", side, `First letters: ${names.home} ${show(vote.reads.home.name)}, ${names.away} ${show(vote.reads.away.name)} on a ${ud} day. First vowels ${show(hv)} / ${show(av)}.${jerseys ? ` Jersey alchemy: ${jerseys}.` : " No jerseys on file."}${side ? ` ${names[side]}.` : " Even."}`);
   }
   add("home", "home", opts.neutralSite ? `Every tier is even. ${names.home} is the listed home side.` : `Every tier is even. ${names.home} is at home.`);
 

@@ -561,6 +561,7 @@ export interface TeamRead {
   hits: string[];
 }
 export interface EntityProfile {
+  jersey?: string;
   side: Side | "venue";
   role: string;
   name: string;
@@ -1211,7 +1212,10 @@ export function runVotes(inp: VoteInput): VoteResult {
     reads[side].foundedDay = team.secondary;
     reads[side].sign = team.yearSign;
     reads[side].enemyYear = !!team.yearSign && signRelation(team.yearSign, yearSign) === "enemy";
-    for (const p of t.people) profile(side, p.role, p.name, parseDob(p.dob) ?? undefined);
+    for (const p of t.people) {
+      const entity = profile(side, p.role, p.name, parseDob(p.dob) ?? undefined);
+      if (p.jersey) entity.jersey = p.jersey;
+    }
   }
   const pair = (side: Side, a: Num | undefined, b: Num | undefined, label: string, id: string, priority: number) => {
     if (!a || !b) return;

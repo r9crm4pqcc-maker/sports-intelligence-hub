@@ -8,6 +8,10 @@ import { ingestSportsFeed, useSportsCatalog } from "@/lib/sports-catalog";
 import { buildPatternMemory, patternLabel, type LedgerRow, type PatternMemory } from "@/lib/sports-patterns";
 import { loadPatternSeeds } from "@/lib/sports-pattern-seed";
 import { TIER_LABEL, type CascadeTier } from "@/lib/sports-cascade";
+import { SportsFutures } from "./sports-futures";
+import { REPORTED_BASELINE_CODES } from "@/lib/sports-baseline-codes";
+import { fetchAutoMatchup, type AutoMatchup } from "@/lib/espn-auto";
+import { parsePositionInjuries, type PositionInjury } from "@/lib/sports-final-rules";
 import heroImage from "@/assets/sauce-hero.jpg.asset.json";
 import stadiumImage from "@/assets/sauce-stadium.jpg.asset.json";
 import { centralDateParts } from "@/lib/sports-pregame-record";
@@ -75,26 +79,26 @@ type SlateRow = {
   undated: { team: string; name: string; role: string }[];
 };
 
-function scoreGame(game: ESPNGame, year: number, month: number, day: number, league: string, catalog: ReturnType<typeof useSportsCatalog>, outs: Record<string, string[]>, injuryFeed: boolean, baseline: Weights, candidate: Weights, weightsSame: boolean, memory: PatternMemory | null): SlateRow {
+function scoreGame(game: ESPNGame, year: number, month: number, day: number, league: string, catalog: ReturnType<typeof useSportsCatalog>, outs: Record<string, string[]>, injuryFeed: boolean, baseline: Weights, candidate: Weights, weightsSame: boolean, memory: PatternMemory | null, auto?: AutoMatchup, injuries?: Record<string, PositionInjury[]>): SlateRow {
   const homeOuts = outs[game.homeTeam] ?? [];
   const awayOuts = outs[game.awayTeam] ?? [];
   let vote = null;
   const undated: SlateRow["undated"] = [];
   try {
-    const input = buildSportsInput(game, year, month, day, league, catalog, null, outs, {}, "learned", false);
+    const input = buildSportsInput(game, year, month, day, league, catalog, auto, outs, {}, "learned", false);
     for (const side of [input.home, input.away]) for (const person of side.people ?? []) if (!person.dob && person.name) undated.push({ team: side.name, name: person.name, role: person.role });
     vote = runVotes(input);
   } catch {
     vote = null;
   }
-  const baselineRead = buildRead(game, vote, homeOuts, awayOuts, injuryFeed, baseline, memory);
+  const baselineRead = buildRead(game, vote, homeOuts, awayOuts, injuryFeed, baseline, memory, injuries ? { home: injuries[game.homeTeam] ?? [], away: injuries[game.awayTeam] ?? [] } : undefined);
   return {
     game,
     homeOuts,
     awayOuts,
-    fingerprint: slateFingerprint(game, homeOuts, awayOuts),
+    fingerprint: `${slateFingerprint(game, homeOuts, awayOuts)}|${JSON.stringify(baselineRead.cascade?.steps ?? [])}`,
     baseline: baselineRead,
-    candidate: weightsSame ? baselineRead : buildRead(game, vote, homeOuts, awayOuts, injuryFeed, candidate, memory),
+    candidate: weightsSame ? baselineRead : buildRead(game, vote, homeOuts, awayOuts, injuryFeed, candidate, memory, injuries ? { home: injuries[game.homeTeam] ?? [], away: injuries[game.awayTeam] ?? [] } : undefined),
     undated,
   };
 }
@@ -120,6 +124,8 @@ function Desk() {
   const [ready, setReady] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [games, setGames] = useState<ESPNGame[]>([]);
+  const [livePeople, setLivePeople] = useState<Record<string, AutoMatchup>>({});
+  const [positionInjuries, setPositionInjuries] = useState<Record<string, PositionInjury[]> | undefined>();
   const [outs, setOuts] = useState<Record<string, string[]>>({});
   const [injuryFeed, setInjuryFeed] = useState(false);
   const [injuriesSettled, setInjuriesSettled] = useState(false);
@@ -164,6 +170,8 @@ function Desk() {
     setError("");
     setGames([]);
     setOuts({});
+    setLivePeople({});
+    setPositionInjuries(undefined);
     setInjuryFeed(false);
     setInjuriesSettled(false);
     const [year, month, day] = date.split("-").map(Number);
@@ -178,6 +186,10 @@ function Desk() {
         setError("This league's feed did not respond.");
         setLoading(false);
       });
+    if (league === "NFL" || /Football/.test(league)) {
+      const path = getLeagueInfo(league).espnPath;
+      void espnFetch(`https://site.api.espn.com/apis/site/v2/sports/${path}/injuries`).then(r => r.ok ? r.json() : null).then(data => { if (!stopped && data) setPositionInjuries(parsePositionInjuries(data)); }).catch(() => undefined);
+    }
     fetchOuts(league)
       .then((rows) => {
         if (stopped) return;
@@ -197,6 +209,29 @@ function Desk() {
 
   useEffect(() => {
     let cancelled = false;
+    // Serial enrichment keeps the desk interactive. Feed birthdays still require user approval.
+    void (async () => {
+      for (const game of games) {
+        if (cancelled) break;
+        if (game.status !== "pre") continue;
+        try {
+          const auto = await fetchAutoMatchup(league, game.id, true, true);
+          const cleanPerson = (p: NonNullable<AutoMatchup["home"]["starter"]>) => ({ ...p, dob: undefined });
+          for (const side of ["home", "away"] as const) {
+            if (auto[side].starter) auto[side].starter = cleanPerson(auto[side].starter!);
+            if (auto[side].manager) auto[side].manager = cleanPerson(auto[side].manager!);
+            if (auto[side].owner) auto[side].owner = cleanPerson(auto[side].owner!);
+            auto[side].keyPlayers = auto[side].keyPlayers?.map(cleanPerson);
+          }
+          if (!cancelled) setLivePeople(current => ({ ...current, [game.id]: auto }));
+        } catch { /* Retain the existing catalog reading on a feed outage. */ }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [games, league]);
+
+  useEffect(() => {
+    let cancelled = false;
     let idle = 0;
     let frame = 0;
     const [year, month, day] = date.split("-").map(Number);
@@ -207,7 +242,7 @@ function Desk() {
       if (cancelled) return;
       const start = performance.now();
       while (index < games.length && performance.now() - start < 8) {
-        built.push(scoreGame(games[index], year, month, day, league, catalog, outs, injuryFeed, desk.baseline.weights, desk.candidate.weights, weightsSame, memory));
+        built.push(scoreGame(games[index], year, month, day, league, catalog, outs, injuryFeed, desk.baseline.weights, desk.candidate.weights, weightsSame, memory, livePeople[games[index].id], positionInjuries));
         index += 1;
       }
       if (!cancelled) startTransition(() => setRows(built.slice()));
@@ -227,7 +262,7 @@ function Desk() {
       if (idle) cancelIdleCallback(idle);
       cancelAnimationFrame(frame);
     };
-  }, [games, outs, injuryFeed, catalog, date, league, desk.baseline.weights, desk.candidate.weights, memory]);
+  }, [games, outs, injuryFeed, catalog, date, league, desk.baseline.weights, desk.candidate.weights, memory, livePeople, positionInjuries]);
 
   useEffect(() => {
     if (!ready || loading || !injuriesSettled) return;
@@ -306,6 +341,10 @@ function Desk() {
               </select>
             )}
           </div>
+          <div className="chip-row" aria-label="Desk view">
+            <button type="button" aria-pressed={params.get("view") !== "futures"} onClick={() => go({ view: null, game: null })} className="min-h-11 rounded-full border border-border px-5 text-sm font-semibold">Daily picks</button>
+            <button type="button" aria-pressed={params.get("view") === "futures"} onClick={() => go({ view: "futures", game: null })} className="min-h-11 rounded-full border border-primary px-5 text-sm font-semibold text-primary">Championship futures</button>
+          </div>
           <div className="chip-row">
             {Array.from({ length: 7 }, (_, index) => {
               const day = shift(today, index);
@@ -318,7 +357,7 @@ function Desk() {
             })}
           </div>
           {gameId && !open ? <p className="rounded-xl border border-border bg-card px-4 py-8 text-sm text-muted-foreground">{selected ? `Reading ${selected.awayTeam} at ${selected.homeTeam}.` : loading ? "Loading this slate." : "That game is not on this slate."}</p> : null}
-          {open ? (
+          {params.get("view") === "futures" ? <SportsFutures catalog={catalog} league={league} /> : open ? (
             <Matchup
               row={open}
               desk={desk}
@@ -382,7 +421,7 @@ function Board({ loading, error, date, today, league, rows, favorites, calls, pa
         <div className="relative space-y-5 px-5 py-8 sm:px-8 sm:py-10 lg:max-w-[60%]">
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-primary">{league} · {date === today ? "Today" : date}</p>
           <h1 className="font-display text-4xl font-bold leading-[1.05] text-foreground sm:text-5xl">Every game.<br /><span className="text-primary">One clear winner.</span></h1>
-          <p className="max-w-md text-sm text-muted-foreground">The ordered read names a side for every matchup, then runs it 1,000,000 times. The confidence is the share of those runs the pick won.</p>
+          <p className="max-w-md text-sm text-muted-foreground">The ordered read names a side for every matchup, then runs it 1,000,000 times. The displayed percentage is model simulation share, not a verified chance of winning.</p>
           <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-5 sm:grid-cols-4">
             <Stat label="Games on slate" value={loading ? "—" : String(rows.length)} />
             <Stat label="Picks graded" value={String(graded.length)} />
@@ -392,6 +431,11 @@ function Board({ loading, error, date, today, league, rows, favorites, calls, pa
         </div>
       </div>
 
+      <details className="rounded-2xl border border-border bg-card p-5">
+        <summary className="cursor-pointer text-sm font-semibold">FINAL UPDATE · Reported baseline codes</summary>
+        <p className="mt-3 text-xs text-muted-foreground">User-reported examples only, not independently verified. These counts do not alter picks or measured accuracy. The full 144-code source is still needed.</p>
+        <ul className="mt-3 space-y-2">{REPORTED_BASELINE_CODES.map(code => <li key={code.label} className="flex justify-between gap-3 text-sm"><span>{code.label} · {code.kind}</span><span className="shrink-0 text-primary">{code.wins}/{code.n} · {Math.round(100 * code.wins / code.n)}% reported</span></li>)}</ul>
+      </details>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       {loading ? <p className="sr-only">Loading this slate.</p> : null}
       {loading ? <div className="grid gap-4 lg:grid-cols-2" aria-hidden="true">{[0, 1, 2, 3].map((item) => <div key={item} className="h-44 rounded-3xl border border-border bg-card" />)}</div> : null}
