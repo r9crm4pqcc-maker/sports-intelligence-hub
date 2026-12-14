@@ -347,7 +347,7 @@ function PlayerCard({ player: p, rank }: { player: ScoredPlayerProp; rank: numbe
       <p className="mt-3 text-xs text-muted-foreground">{p.signals.find((s) => s.delta > 0)?.label ?? (p.score < 0 ? "Competing signals — caution" : "No positive player signal on this date")}</p>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <span className="text-xs text-muted-foreground">
-          LP {p.lifePathLabel} · Year {p.personalYearLabel} · Month {p.personalMonthLabel}
+          LP {p.lifePathLabel} · Year {p.personalYearLabel} · Month {p.personalMonthLabel}{p.dayMirror === 2 ? ` · #${p.jersey} is today's date` : p.dayMirror === 1 ? ` · #${p.jersey} reduces to today's date` : ""}
         </span>
         <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="h-8 px-2 text-xs text-primary">
           Full decode <ChevronDown size={13} className={open ? "rotate-180" : ""} />

@@ -14,6 +14,26 @@ export function jerseyAlchemy(jersey: string | number | undefined): number | nul
   return result === 2 && n !== 2 ? 11 : result;
 }
 
+/** Calendar day reduced the house way: 11, 22 and 33 stay whole and a compound 2 is 11. */
+export function dayRoot(day: number): number {
+  let result = day;
+  while (result > 9 && ![11, 22, 33].includes(result)) result = [...String(result)].reduce((s, d) => s + Number(d), 0);
+  return result === 2 && day !== 2 ? 11 : result;
+}
+
+/** User day-mirror rule: 2 when the jersey is the calendar day itself, 1 when it reduces to the day's root, else 0. */
+export function calendarMirror(jersey: string | number | undefined, calendarDay: number | null | undefined): 0 | 1 | 2 {
+  if (jersey == null || calendarDay == null || !/^\d+$/.test(String(jersey).trim())) return 0;
+  const n = Number(jersey);
+  if (n === calendarDay) return 2;
+  return jerseyAlchemy(n) === dayRoot(calendarDay) ? 1 : 0;
+}
+
+/** Names on one side whose lucky number is the calendar day itself. */
+export function luckyOnDay(people: EntityProfile[], calendarDay: number | null | undefined): string[] {
+  return calendarDay == null ? [] : people.filter((p) => p.lucky === calendarDay).map((p) => p.name);
+}
+
 export interface PositionInjury { name: string; position: string; status: string }
 export function sevenDayInjuryCount(ud: number | null, injuries: PositionInjury[]): number {
   if (ud !== 7) return 0;

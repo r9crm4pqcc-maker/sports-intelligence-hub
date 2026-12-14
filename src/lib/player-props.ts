@@ -4,6 +4,7 @@ import { normalizeSportsName, dateTuple, type SportsCatalogRecord } from "./spor
 import { runVotes, type VoteInput, type VotePerson } from "./vote-decode";
 import { readEntity, show } from "./full-decode";
 import { resolveSportsOrder } from "./sports-layer-policy";
+import { calendarMirror } from "./sports-final-rules";
 
 const SITE = "https://site.api.espn.com/apis/site/v2/sports";
 const cache = new Map<string, { expires: number; athletes: RosterAthlete[] }>();
@@ -16,6 +17,8 @@ export type ScoredPlayerProp = RosterAthlete & {
   score: number; alignment: string; lifePathLabel: string; personalYearLabel: string; personalMonthLabel: string;
   propCalls: string[]; signals: { label: string; delta: number }[];
   input: VoteInput; ageCaution: string | null;
+  /** 2 when the jersey is the calendar day, 1 when it reduces to the day's root. Sorts ties only. */
+  dayMirror: 0 | 1 | 2;
 };
 export function propCalloutsForPlayer(league: string, position: string): string[] {
   const pos = position.toUpperCase(), lg = league.toUpperCase();
@@ -54,7 +57,7 @@ export function scorePlayerForGameDay(athlete: RosterAthlete, baseline: VoteInpu
   const score = ordered.side === null ? 0 : ordered.side === side ? 1 : -1;
   const signals = added.map(v => ({ label: v.reason, delta: v.side === side ? 1 : -1 }));
   const read = readEntity(dob, [input.year, input.month, input.day], input.hour ?? null, false, true);
-  return { ...athlete, score, alignment: score > 0 ? "Aligned" : score < 0 ? "Caution" : "Mixed", lifePathLabel: show(read.lp), personalYearLabel: show(read.py), personalMonthLabel: show(read.pm), propCalls: propCalloutsForPlayer(athlete.league, athlete.position), signals, input, ageCaution: null };
+  return { ...athlete, score, alignment: score > 0 ? "Aligned" : score < 0 ? "Caution" : "Mixed", lifePathLabel: show(read.lp), personalYearLabel: show(read.py), personalMonthLabel: show(read.pm), propCalls: propCalloutsForPlayer(athlete.league, athlete.position), signals, input, ageCaution: null, dayMirror: calendarMirror(athlete.jersey, input.day) };
 }
 async function fetchRoster(league: string, game: ESPNGame, isHome: boolean, year: number): Promise<RosterAthlete[]> {
   const info = getLeagueInfo(league), teamId = isHome ? game.homeTeamId : game.awayTeamId;
@@ -103,6 +106,6 @@ export async function loadAlignedPropsForGames(league: string, games: ESPNGame[]
       }
     }));
   }
-  players.sort((a,b) => b.score - a.score || a.name.localeCompare(b.name));
+  players.sort((a,b) => b.score - a.score || b.dayMirror - a.dayMirror || a.name.localeCompare(b.name));
   return { players, missing, totalScanned, failedTeams };
 }

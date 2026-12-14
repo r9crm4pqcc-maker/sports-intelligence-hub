@@ -1,0 +1,1609 @@
+[
+{
+"id": 1,
+"tier": 1,
+"wins": 0,
+"n": 3,
+"label": "Away Team on Universal Day 22",
+"match": {
+"venue": "away",
+"ud": 22
+}
+},
+{
+"id": 2,
+"tier": 1,
+"wins": 0,
+"n": 3,
+"label": "Home Team on Universal Day 1",
+"match": {
+"venue": "home",
+"ud": 1
+}
+},
+{
+"id": 3,
+"tier": 1,
+"wins": 0,
+"n": 3,
+"label": "Snake Franchise on Universal Day 11",
+"match": {
+"sign": "Snake",
+"ud": 11
+}
+},
+{
+"id": 4,
+"tier": 1,
+"wins": 0,
+"n": 3,
+"label": "Starting QB Life Path 6 on Universal Day 9",
+"match": {
+"starterLp": 6,
+"ud": 9
+}
+},
+{
+"id": 5,
+"tier": 1,
+"wins": 0,
+"n": 3,
+"label": "Starting QB Life Path 7 on Universal Day 9",
+"match": {
+"starterLp": 7,
+"ud": 9
+}
+},
+{
+"id": 6,
+"tier": 1,
+"wins": 0,
+"n": 4,
+"label": "Dog Franchise in 2026 Horse Year (Home)",
+"match": {
+"sign": "Dog",
+"horseYear": true,
+"venue": "home"
+}
+},
+{
+"id": 7,
+"tier": 1,
+"wins": 0,
+"n": 4,
+"label": "Snake Franchise on Universal Day 4",
+"match": {
+"sign": "Snake",
+"ud": 4
+}
+},
+{
+"id": 8,
+"tier": 2,
+"wins": 1,
+"n": 10,
+"label": "Snake Franchise in 2026 Horse Year (Home)",
+"match": {
+"sign": "Snake",
+"horseYear": true,
+"venue": "home"
+}
+},
+{
+"id": 9,
+"tier": 2,
+"wins": 1,
+"n": 6,
+"label": "Dragon Franchise in 2026 Horse Year (Away)",
+"match": {
+"sign": "Dragon",
+"horseYear": true,
+"venue": "away"
+}
+},
+{
+"id": 10,
+"tier": 2,
+"wins": 1,
+"n": 5,
+"label": "Rabbit Franchise in 2026 Horse Year (Home)",
+"match": {
+"sign": "Rabbit",
+"horseYear": true,
+"venue": "home"
+}
+},
+{
+"id": 11,
+"tier": 2,
+"wins": 1,
+"n": 5,
+"label": "Rat Franchise in 2026 Horse Year (Home — 180° Direct Clash)",
+"match": {
+"sign": "Rat",
+"horseYear": true,
+"venue": "home"
+}
+},
+{
+"id": 12,
+"tier": 2,
+"wins": 1,
+"n": 5,
+"label": "Team Life Path 9 on Universal Day 11",
+"match": {
+"lp": 9,
+"ud": 11
+}
+},
+{
+"id": 13,
+"tier": 2,
+"wins": 1,
+"n": 5,
+"label": "Team Life Path 3 on Universal Day 9",
+"match": {
+"lp": 3,
+"ud": 9
+}
+},
+{
+"id": 14,
+"tier": 2,
+"wins": 1,
+"n": 5,
+"label": "Team Life Path 9 on Universal Day 7",
+"match": {
+"lp": 9,
+"ud": 7
+}
+},
+{
+"id": 15,
+"tier": 2,
+"wins": 3,
+"n": 13,
+"label": "Away Team on Universal Day 7",
+"match": {
+"venue": "away",
+"ud": 7
+}
+},
+{
+"id": 16,
+"tier": 2,
+"wins": 1,
+"n": 4,
+"label": "Team Life Path 8 on Universal Day 6",
+"match": {
+"lp": 8,
+"ud": 6
+}
+},
+{
+"id": 17,
+"tier": 2,
+"wins": 1,
+"n": 4,
+"label": "Team Life Path 6 on Universal Day 4",
+"match": {
+"lp": 6,
+"ud": 4
+}
+},
+{
+"id": 18,
+"tier": 2,
+"wins": 1,
+"n": 4,
+"label": "Team Life Path 6 on Universal Day 11",
+"match": {
+"lp": 6,
+"ud": 11
+}
+},
+{
+"id": 19,
+"tier": 2,
+"wins": 1,
+"n": 4,
+"label": "Team Life Path 6 on Universal Day 9",
+"match": {
+"lp": 6,
+"ud": 9
+}
+},
+{
+"id": 20,
+"tier": 2,
+"wins": 4,
+"n": 15,
+"label": "Away Team on Universal Day 28",
+"match": {
+"venue": "away",
+"ud": 28
+}
+},
+{
+"id": 21,
+"tier": 2,
+"wins": 2,
+"n": 7,
+"label": "Team Life Path 1 on Universal Day 6",
+"match": {
+"lp": 1,
+"ud": 6
+}
+},
+{
+"id": 22,
+"tier": 2,
+"wins": 2,
+"n": 7,
+"label": "Rooster Franchise on Universal Day 11",
+"match": {
+"sign": "Rooster",
+"ud": 11
+}
+},
+{
+"id": 23,
+"tier": 2,
+"wins": 2,
+"n": 7,
+"label": "Team Life Path 1 on Universal Day 9",
+"match": {
+"lp": 1,
+"ud": 9
+}
+},
+{
+"id": 24,
+"tier": 2,
+"wins": 3,
+"n": 10,
+"label": "Snake Franchise in 2026 Horse Year (Away)",
+"match": {
+"sign": "Snake",
+"horseYear": true,
+"venue": "away"
+}
+},
+{
+"id": 25,
+"tier": 2,
+"wins": 3,
+"n": 10,
+"label": "Team Life Path 4 on Universal Day 11",
+"match": {
+"lp": 4,
+"ud": 11
+}
+},
+{
+"id": 26,
+"tier": 3,
+"wins": 1,
+"n": 3,
+"label": "Tiger Franchise on Universal Day 28",
+"match": {
+"sign": "Tiger",
+"ud": 28
+}
+},
+{
+"id": 27,
+"tier": 3,
+"wins": 1,
+"n": 3,
+"label": "Team Life Path 1 on Universal Day 5",
+"match": {
+"lp": 1,
+"ud": 5
+}
+},
+{
+"id": 28,
+"tier": 3,
+"wins": 1,
+"n": 3,
+"label": "Horse Franchise on Universal Day 7",
+"match": {
+"sign": "Horse",
+"ud": 7
+}
+},
+{
+"id": 29,
+"tier": 3,
+"wins": 1,
+"n": 3,
+"label": "Team Life Path 9 on Universal Day 1",
+"match": {
+"lp": 9,
+"ud": 1
+}
+},
+{
+"id": 30,
+"tier": 3,
+"wins": 1,
+"n": 3,
+"label": "Team Life Path 28 on Universal Day 4",
+"match": {
+"lp": 28,
+"ud": 4
+}
+},
+{
+"id": 31,
+"tier": 3,
+"wins": 1,
+"n": 3,
+"label": "Team Life Path 11 on Universal Day 4",
+"match": {
+"lp": 11,
+"ud": 4
+}
+},
+{
+"id": 32,
+"tier": 3,
+"wins": 1,
+"n": 3,
+"label": "Tiger Franchise on Universal Day 11",
+"match": {
+"sign": "Tiger",
+"ud": 11
+}
+},
+{
+"id": 33,
+"tier": 3,
+"wins": 1,
+"n": 3,
+"label": "Head Coach Life Path 33 on Universal Day 9",
+"match": {
+"coachLp": 33,
+"ud": 9
+}
+},
+{
+"id": 34,
+"tier": 3,
+"wins": 2,
+"n": 6,
+"label": "Team Life Path 4 on Universal Day 5",
+"match": {
+"lp": 4,
+"ud": 5
+}
+},
+{
+"id": 35,
+"tier": 3,
+"wins": 2,
+"n": 6,
+"label": "Team Life Path 9 on Universal Day 3",
+"match": {
+"lp": 9,
+"ud": 3
+}
+},
+{
+"id": 36,
+"tier": 3,
+"wins": 3,
+"n": 9,
+"label": "Team Life Path 1 on Universal Day 4",
+"match": {
+"lp": 1,
+"ud": 4
+}
+},
+{
+"id": 37,
+"tier": 3,
+"wins": 9,
+"n": 25,
+"label": "Home Team on Universal Day 9",
+"match": {
+"venue": "home",
+"ud": 9
+}
+},
+{
+"id": 38,
+"tier": 3,
+"wins": 10,
+"n": 27,
+"label": "Home Team on Universal Day 11 (Road Teams Win 63.0%)",
+"match": {
+"venue": "home",
+"ud": 11
+}
+},
+{
+"id": 39,
+"tier": 3,
+"wins": 3,
+"n": 8,
+"label": "Team Life Path 4 on Universal Day 3",
+"match": {
+"lp": 4,
+"ud": 3
+}
+},
+{
+"id": 40,
+"tier": 3,
+"wins": 5,
+"n": 13,
+"label": "Pig Franchise on Universal Day 6",
+"match": {
+"sign": "Pig",
+"ud": 6
+}
+},
+{
+"id": 41,
+"tier": 3,
+"wins": 2,
+"n": 5,
+"label": "Ox Franchise on Universal Day 11",
+"match": {
+"sign": "Ox",
+"ud": 11
+}
+},
+{
+"id": 42,
+"tier": 3,
+"wins": 2,
+"n": 5,
+"label": "Dragon Franchise in 2026 Horse Year (Home)",
+"match": {
+"sign": "Dragon",
+"horseYear": true,
+"venue": "home"
+}
+},
+{
+"id": 43,
+"tier": 3,
+"wins": 2,
+"n": 5,
+"label": "Horse Franchise on Universal Day 9",
+"match": {
+"sign": "Horse",
+"ud": 9
+}
+},
+{
+"id": 44,
+"tier": 3,
+"wins": 2,
+"n": 5,
+"label": "Rooster Franchise on Universal Day 3",
+"match": {
+"sign": "Rooster",
+"ud": 3
+}
+},
+{
+"id": 45,
+"tier": 3,
+"wins": 2,
+"n": 5,
+"label": "Team Life Path 1 on Universal Day 3",
+"match": {
+"lp": 1,
+"ud": 3
+}
+},
+{
+"id": 46,
+"tier": 3,
+"wins": 2,
+"n": 5,
+"label": "Team Life Path 1 on Universal Day 28",
+"match": {
+"lp": 1,
+"ud": 28
+}
+},
+{
+"id": 47,
+"tier": 3,
+"wins": 2,
+"n": 5,
+"label": "Monkey Franchise on Universal Day 4",
+"match": {
+"sign": "Monkey",
+"ud": 4
+}
+},
+{
+"id": 48,
+"tier": 3,
+"wins": 6,
+"n": 15,
+"label": "Pig Franchise on Universal Day 9",
+"match": {
+"sign": "Pig",
+"ud": 9
+}
+},
+{
+"id": 49,
+"tier": 3,
+"wins": 7,
+"n": 17,
+"label": "Home Team on Universal Day 3",
+"match": {
+"venue": "home",
+"ud": 3
+}
+},
+{
+"id": 50,
+"tier": 3,
+"wins": 10,
+"n": 24,
+"label": "Away Team on Universal Day 4",
+"match": {
+"venue": "away",
+"ud": 4
+}
+},
+{
+"id": 51,
+"tier": 3,
+"wins": 3,
+"n": 7,
+"label": "Dog Franchise in 2026 Horse Year (Away)",
+"match": {
+"sign": "Dog",
+"horseYear": true,
+"venue": "away"
+}
+},
+{
+"id": 52,
+"tier": 3,
+"wins": 4,
+"n": 9,
+"label": "Tiger Franchise in 2026 Horse Year (Away)",
+"match": {
+"sign": "Tiger",
+"horseYear": true,
+"venue": "away"
+}
+},
+{
+"id": 53,
+"tier": 3,
+"wins": 4,
+"n": 9,
+"label": "Team Life Path 9 on Universal Day 4",
+"match": {
+"lp": 9,
+"ud": 4
+}
+},
+{
+"id": 54,
+"tier": 4,
+"wins": 9,
+"n": 20,
+"label": "Rooster Franchise in 2026 Horse Year (Away)",
+"match": {
+"sign": "Rooster",
+"horseYear": true,
+"venue": "away"
+}
+},
+{
+"id": 55,
+"tier": 4,
+"wins": 5,
+"n": 11,
+"label": "Pig Franchise on Universal Day 28",
+"match": {
+"sign": "Pig",
+"ud": 28
+}
+},
+{
+"id": 56,
+"tier": 4,
+"wins": 5,
+"n": 11,
+"label": "Tiger Franchise in 2026 Horse Year (Home)",
+"match": {
+"sign": "Tiger",
+"horseYear": true,
+"venue": "home"
+}
+},
+{
+"id": 57,
+"tier": 4,
+"wins": 7,
+"n": 15,
+"label": "Away Team on Universal Day 5",
+"match": {
+"venue": "away",
+"ud": 5
+}
+},
+{
+"id": 58,
+"tier": 4,
+"wins": 7,
+"n": 15,
+"label": "Pig Franchise on Universal Day 11",
+"match": {
+"sign": "Pig",
+"ud": 11
+}
+},
+{
+"id": 59,
+"tier": 4,
+"wins": 8,
+"n": 17,
+"label": "Away Team on Universal Day 6",
+"match": {
+"venue": "away",
+"ud": 6
+}
+},
+{
+"id": 60,
+"tier": 4,
+"wins": 8,
+"n": 17,
+"label": "Pig Franchise on Universal Day 4",
+"match": {
+"sign": "Pig",
+"ud": 4
+}
+},
+{
+"id": 61,
+"tier": 4,
+"wins": 24,
+"n": 49,
+"label": "Pig Franchise in 2026 Horse Year (Home)",
+"match": {
+"sign": "Pig",
+"horseYear": true,
+"venue": "home"
+}
+},
+{
+"id": 62,
+"tier": 5,
+"wins": 2,
+"n": 4,
+"label": "Monkey Franchise on Universal Day 5",
+"match": {
+"sign": "Monkey",
+"ud": 5
+}
+},
+{
+"id": 63,
+"tier": 5,
+"wins": 2,
+"n": 4,
+"label": "Team Life Path 7 on Universal Day 9",
+"match": {
+"lp": 7,
+"ud": 9
+}
+},
+{
+"id": 64,
+"tier": 5,
+"wins": 2,
+"n": 4,
+"label": "Goat Franchise on Universal Day 9",
+"match": {
+"sign": "Goat",
+"ud": 9
+}
+},
+{
+"id": 65,
+"tier": 5,
+"wins": 2,
+"n": 4,
+"label": "Snake Franchise on Universal Day 9",
+"match": {
+"sign": "Snake",
+"ud": 9
+}
+},
+{
+"id": 66,
+"tier": 5,
+"wins": 2,
+"n": 4,
+"label": "Starting QB Life Path 4 on Universal Day 9",
+"match": {
+"starterLp": 4,
+"ud": 9
+}
+},
+{
+"id": 67,
+"tier": 5,
+"wins": 2,
+"n": 4,
+"label": "Team Life Path 4 on Universal Day 7",
+"match": {
+"lp": 4,
+"ud": 7
+}
+},
+{
+"id": 68,
+"tier": 5,
+"wins": 2,
+"n": 4,
+"label": "Rooster Franchise on Universal Day 7",
+"match": {
+"sign": "Rooster",
+"ud": 7
+}
+},
+{
+"id": 69,
+"tier": 5,
+"wins": 3,
+"n": 6,
+"label": "Team Life Path 4 on Universal Day 28",
+"match": {
+"lp": 4,
+"ud": 28
+}
+},
+{
+"id": 70,
+"tier": 5,
+"wins": 3,
+"n": 6,
+"label": "Rat Franchise in 2026 Horse Year (Away)",
+"match": {
+"sign": "Rat",
+"horseYear": true,
+"venue": "away"
+}
+},
+{
+"id": 71,
+"tier": 5,
+"wins": 3,
+"n": 6,
+"label": "Team Life Path 4 on Universal Day 6",
+"match": {
+"lp": 4,
+"ud": 6
+}
+},
+{
+"id": 72,
+"tier": 5,
+"wins": 3,
+"n": 6,
+"label": "Team Life Path 3 on Universal Day 11",
+"match": {
+"lp": 3,
+"ud": 11
+}
+},
+{
+"id": 73,
+"tier": 5,
+"wins": 3,
+"n": 6,
+"label": "Head Coach Life Path 4 on Universal Day 9",
+"match": {
+"coachLp": 4,
+"ud": 9
+}
+},
+{
+"id": 74,
+"tier": 5,
+"wins": 4,
+"n": 8,
+"label": "Horse Franchise in 2026 Horse Year (Away)",
+"match": {
+"sign": "Horse",
+"horseYear": true,
+"venue": "away"
+}
+},
+{
+"id": 75,
+"tier": 5,
+"wins": 4,
+"n": 8,
+"label": "Team Life Path 1 on Universal Day 11",
+"match": {
+"lp": 1,
+"ud": 11
+}
+},
+{
+"id": 76,
+"tier": 5,
+"wins": 9,
+"n": 18,
+"label": "Monkey Franchise in 2026 Horse Year (Away)",
+"match": {
+"sign": "Monkey",
+"horseYear": true,
+"venue": "away"
+}
+},
+{
+"id": 77,
+"tier": 5,
+"wins": 27,
+"n": 54,
+"label": "Pig Franchise in 2026 Horse Year (Away)",
+"match": {
+"sign": "Pig",
+"horseYear": true,
+"venue": "away"
+}
+},
+{
+"id": 78,
+"tier": 6,
+"wins": 9,
+"n": 17,
+"label": "Home Team on Universal Day 6",
+"match": {
+"venue": "home",
+"ud": 6
+}
+},
+{
+"id": 79,
+"tier": 6,
+"wins": 8,
+"n": 15,
+"label": "Home Team on Universal Day 5",
+"match": {
+"venue": "home",
+"ud": 5
+}
+},
+{
+"id": 80,
+"tier": 6,
+"wins": 6,
+"n": 11,
+"label": "Ox Franchise in 2026 Horse Year (Home)",
+"match": {
+"sign": "Ox",
+"horseYear": true,
+"venue": "home"
+}
+},
+{
+"id": 81,
+"tier": 6,
+"wins": 5,
+"n": 9,
+"label": "Pig Franchise on Universal Day 7",
+"match": {
+"sign": "Pig",
+"ud": 7
+}
+},
+{
+"id": 82,
+"tier": 6,
+"wins": 4,
+"n": 7,
+"label": "Monkey Franchise on Universal Day 3",
+"match": {
+"sign": "Monkey",
+"ud": 3
+}
+},
+{
+"id": 83,
+"tier": 6,
+"wins": 4,
+"n": 7,
+"label": "Team Life Path 4 on Universal Day 4",
+"match": {
+"lp": 4,
+"ud": 4
+}
+},
+{
+"id": 84,
+"tier": 6,
+"wins": 4,
+"n": 7,
+"label": "Team Life Path 9 on Universal Day 9",
+"match": {
+"lp": 9,
+"ud": 9
+}
+},
+{
+"id": 85,
+"tier": 6,
+"wins": 7,
+"n": 12,
+"label": "Horse Franchise in 2026 Horse Year (Home)",
+"match": {
+"sign": "Horse",
+"horseYear": true,
+"venue": "home"
+}
+},
+{
+"id": 86,
+"tier": 6,
+"wins": 14,
+"n": 24,
+"label": "Home Team on Universal Day 4",
+"match": {
+"venue": "home",
+"ud": 4
+}
+},
+{
+"id": 87,
+"tier": 6,
+"wins": 10,
+"n": 17,
+"label": "Away Team on Universal Day 3",
+"match": {
+"venue": "away",
+"ud": 3
+}
+},
+{
+"id": 88,
+"tier": 7,
+"wins": 3,
+"n": 5,
+"label": "Team Life Path 7 on Universal Day 11",
+"match": {
+"lp": 7,
+"ud": 11
+}
+},
+{
+"id": 89,
+"tier": 7,
+"wins": 3,
+"n": 5,
+"label": "Team Life Path 9 on Universal Day 5",
+"match": {
+"lp": 9,
+"ud": 5
+}
+},
+{
+"id": 90,
+"tier": 7,
+"wins": 3,
+"n": 5,
+"label": "Team Life Path 8 on Universal Day 9",
+"match": {
+"lp": 8,
+"ud": 9
+}
+},
+{
+"id": 91,
+"tier": 7,
+"wins": 3,
+"n": 5,
+"label": "Rabbit Franchise in 2026 Horse Year (Away)",
+"match": {
+"sign": "Rabbit",
+"horseYear": true,
+"venue": "away"
+}
+},
+{
+"id": 92,
+"tier": 7,
+"wins": 3,
+"n": 5,
+"label": "Team Life Path 9 on Universal Day 28",
+"match": {
+"lp": 9,
+"ud": 28
+}
+},
+{
+"id": 93,
+"tier": 7,
+"wins": 3,
+"n": 5,
+"label": "Team Life Path 11 on Universal Day 11",
+"match": {
+"lp": 11,
+"ud": 11
+}
+},
+{
+"id": 94,
+"tier": 7,
+"wins": 3,
+"n": 5,
+"label": "Team Life Path 3 on Universal Day 4",
+"match": {
+"lp": 3,
+"ud": 4
+}
+},
+{
+"id": 95,
+"tier": 7,
+"wins": 3,
+"n": 5,
+"label": "Rooster Franchise on Universal Day 9",
+"match": {
+"sign": "Rooster",
+"ud": 9
+}
+},
+{
+"id": 96,
+"tier": 7,
+"wins": 3,
+"n": 5,
+"label": "Team Life Path 1 on Universal Day 7",
+"match": {
+"lp": 1,
+"ud": 7
+}
+},
+{
+"id": 97,
+"tier": 7,
+"wins": 12,
+"n": 20,
+"label": "Rooster Franchise in 2026 Horse Year (Home)",
+"match": {
+"sign": "Rooster",
+"horseYear": true,
+"venue": "home"
+}
+},
+{
+"id": 98,
+"tier": 7,
+"wins": 18,
+"n": 30,
+"label": "Team Life Path exactly matches Universal Day",
+"match": {
+"lpIsUd": true
+}
+},
+{
+"id": 99,
+"tier": 7,
+"wins": 5,
+"n": 8,
+"label": "Pig Franchise on Universal Day 5",
+"match": {
+"sign": "Pig",
+"ud": 5
+}
+},
+{
+"id": 100,
+"tier": 7,
+"wins": 17,
+"n": 27,
+"label": "Away Team on Universal Day 11",
+"match": {
+"venue": "away",
+"ud": 11
+}
+},
+{
+"id": 101,
+"tier": 7,
+"wins": 7,
+"n": 11,
+"label": "Pig Franchise on Universal Day 3",
+"match": {
+"sign": "Pig",
+"ud": 3
+}
+},
+{
+"id": 102,
+"tier": 7,
+"wins": 16,
+"n": 25,
+"label": "Away Team on Universal Day 9",
+"match": {
+"venue": "away",
+"ud": 9
+}
+},
+{
+"id": 103,
+"tier": 7,
+"wins": 2,
+"n": 3,
+"label": "Team Life Path 5 on Universal Day 9",
+"match": {
+"lp": 5,
+"ud": 9
+}
+},
+{
+"id": 104,
+"tier": 7,
+"wins": 2,
+"n": 3,
+"label": "Team Life Path 3 on Universal Day 3",
+"match": {
+"lp": 3,
+"ud": 3
+}
+},
+{
+"id": 105,
+"tier": 7,
+"wins": 2,
+"n": 3,
+"label": "Team Life Path 3 on Universal Day 7",
+"match": {
+"lp": 3,
+"ud": 7
+}
+},
+{
+"id": 106,
+"tier": 7,
+"wins": 2,
+"n": 3,
+"label": "Snake Franchise on Universal Day 7",
+"match": {
+"sign": "Snake",
+"ud": 7
+}
+},
+{
+"id": 107,
+"tier": 7,
+"wins": 2,
+"n": 3,
+"label": "Rooster Franchise on Universal Day 28",
+"match": {
+"sign": "Rooster",
+"ud": 28
+}
+},
+{
+"id": 108,
+"tier": 7,
+"wins": 2,
+"n": 3,
+"label": "Team Life Path 8 on Universal Day 28",
+"match": {
+"lp": 8,
+"ud": 28
+}
+},
+{
+"id": 109,
+"tier": 7,
+"wins": 2,
+"n": 3,
+"label": "Ox Franchise on Universal Day 6",
+"match": {
+"sign": "Ox",
+"ud": 6
+}
+},
+{
+"id": 110,
+"tier": 7,
+"wins": 2,
+"n": 3,
+"label": "Team Life Path 3 on Universal Day 6",
+"match": {
+"lp": 3,
+"ud": 6
+}
+},
+{
+"id": 111,
+"tier": 7,
+"wins": 2,
+"n": 3,
+"label": "Rooster Franchise on Universal Day 6",
+"match": {
+"sign": "Rooster",
+"ud": 6
+}
+},
+{
+"id": 112,
+"tier": 7,
+"wins": 2,
+"n": 3,
+"label": "Team Life Path 11 on Universal Day 6",
+"match": {
+"lp": 11,
+"ud": 6
+}
+},
+{
+"id": 113,
+"tier": 7,
+"wins": 2,
+"n": 3,
+"label": "Pig Franchise on Universal Day 1",
+"match": {
+"sign": "Pig",
+"ud": 1
+}
+},
+{
+"id": 114,
+"tier": 7,
+"wins": 2,
+"n": 3,
+"label": "Horse Franchise on Universal Day 4",
+"match": {
+"sign": "Horse",
+"ud": 4
+}
+},
+{
+"id": 115,
+"tier": 7,
+"wins": 2,
+"n": 3,
+"label": "Head Coach Life Path 3 on Universal Day 9",
+"match": {
+"coachLp": 3,
+"ud": 9
+}
+},
+{
+"id": 116,
+"tier": 7,
+"wins": 4,
+"n": 6,
+"label": "Rooster Franchise on Universal Day 4",
+"match": {
+"sign": "Rooster",
+"ud": 4
+}
+},
+{
+"id": 117,
+"tier": 7,
+"wins": 6,
+"n": 9,
+"label": "Goat Franchise in 2026 Horse Year (Home)",
+"match": {
+"sign": "Goat",
+"horseYear": true,
+"venue": "home"
+}
+},
+{
+"id": 118,
+"tier": 8,
+"wins": 7,
+"n": 10,
+"label": "Goat Franchise in 2026 Horse Year (Away)",
+"match": {
+"sign": "Goat",
+"horseYear": true,
+"venue": "away"
+}
+},
+{
+"id": 119,
+"tier": 8,
+"wins": 5,
+"n": 7,
+"label": "Team Life Path 4 on Universal Day 9",
+"match": {
+"lp": 4,
+"ud": 9
+}
+},
+{
+"id": 120,
+"tier": 8,
+"wins": 11,
+"n": 15,
+"label": "Home Team on Universal Day 28",
+"match": {
+"venue": "home",
+"ud": 28
+}
+},
+{
+"id": 121,
+"tier": 8,
+"wins": 3,
+"n": 4,
+"label": "Team Life Path 28 on Universal Day 11",
+"match": {
+"lp": 28,
+"ud": 11
+}
+},
+{
+"id": 122,
+"tier": 8,
+"wins": 3,
+"n": 4,
+"label": "Rooster Franchise on Universal Day 5",
+"match": {
+"sign": "Rooster",
+"ud": 5
+}
+},
+{
+"id": 123,
+"tier": 8,
+"wins": 3,
+"n": 4,
+"label": "Team Life Path 8 on Universal Day 5",
+"match": {
+"lp": 8,
+"ud": 5
+}
+},
+{
+"id": 124,
+"tier": 8,
+"wins": 3,
+"n": 4,
+"label": "Team Life Path 28 on Universal Day 9",
+"match": {
+"lp": 28,
+"ud": 9
+}
+},
+{
+"id": 125,
+"tier": 8,
+"wins": 3,
+"n": 4,
+"label": "Monkey Franchise on Universal Day 9",
+"match": {
+"sign": "Monkey",
+"ud": 9
+}
+},
+{
+"id": 126,
+"tier": 8,
+"wins": 3,
+"n": 4,
+"label": "Starting QB Life Path 11 on Universal Day 9",
+"match": {
+"starterLp": 11,
+"ud": 9
+}
+},
+{
+"id": 127,
+"tier": 8,
+"wins": 6,
+"n": 8,
+"label": "Monkey Franchise on Universal Day 11",
+"match": {
+"sign": "Monkey",
+"ud": 11
+}
+},
+{
+"id": 128,
+"tier": 8,
+"wins": 6,
+"n": 8,
+"label": "Ox Franchise in 2026 Horse Year (Away)",
+"match": {
+"sign": "Ox",
+"horseYear": true,
+"venue": "away"
+}
+},
+{
+"id": 129,
+"tier": 8,
+"wins": 10,
+"n": 13,
+"label": "Home Team on Universal Day 7",
+"match": {
+"venue": "home",
+"ud": 7
+}
+},
+{
+"id": 130,
+"tier": 8,
+"wins": 4,
+"n": 5,
+"label": "Monkey Franchise on Universal Day 6",
+"match": {
+"sign": "Monkey",
+"ud": 6
+}
+},
+{
+"id": 131,
+"tier": 8,
+"wins": 4,
+"n": 5,
+"label": "Team Life Path 9 on Universal Day 6",
+"match": {
+"lp": 9,
+"ud": 6
+}
+},
+{
+"id": 132,
+"tier": 8,
+"wins": 4,
+"n": 5,
+"label": "Team Life Path 8 on Universal Day 11",
+"match": {
+"lp": 8,
+"ud": 11
+}
+},
+{
+"id": 133,
+"tier": 8,
+"wins": 4,
+"n": 5,
+"label": "Starting QB Life Path 8 on Universal Day 9",
+"match": {
+"starterLp": 8,
+"ud": 9
+}
+},
+{
+"id": 134,
+"tier": 8,
+"wins": 17,
+"n": 20,
+"label": "Monkey Franchise in 2026 Horse Year (Home)",
+"match": {
+"sign": "Monkey",
+"horseYear": true,
+"venue": "home"
+}
+},
+{
+"id": 135,
+"tier": 9,
+"wins": 3,
+"n": 3,
+"label": "Team Life Path 11 on Universal Day 5",
+"match": {
+"lp": 11,
+"ud": 5
+}
+},
+{
+"id": 136,
+"tier": 9,
+"wins": 3,
+"n": 3,
+"label": "Home Team on Universal Day 22",
+"match": {
+"venue": "home",
+"ud": 22
+}
+},
+{
+"id": 137,
+"tier": 9,
+"wins": 3,
+"n": 3,
+"label": "Monkey Franchise on Universal Day 28",
+"match": {
+"sign": "Monkey",
+"ud": 28
+}
+},
+{
+"id": 138,
+"tier": 9,
+"wins": 3,
+"n": 3,
+"label": "Away Team on Universal Day 1",
+"match": {
+"venue": "away",
+"ud": 1
+}
+},
+{
+"id": 139,
+"tier": 9,
+"wins": 3,
+"n": 3,
+"label": "Goat Franchise on Universal Day 4",
+"match": {
+"sign": "Goat",
+"ud": 4
+}
+},
+{
+"id": 140,
+"tier": 9,
+"wins": 3,
+"n": 3,
+"label": "Horse Franchise on Universal Day 11",
+"match": {
+"sign": "Horse",
+"ud": 11
+}
+},
+{
+"id": 141,
+"tier": 9,
+"wins": 3,
+"n": 3,
+"label": "Goat Franchise on Universal Day 11",
+"match": {
+"sign": "Goat",
+"ud": 11
+}
+},
+{
+"id": 142,
+"tier": 9,
+"wins": 3,
+"n": 3,
+"label": "Ox Franchise on Universal Day 9",
+"match": {
+"sign": "Ox",
+"ud": 9
+}
+},
+{
+"id": 143,
+"tier": 9,
+"wins": 3,
+"n": 3,
+"label": "Tiger Franchise on Universal Day 9",
+"match": {
+"sign": "Tiger",
+"ud": 9
+}
+},
+{
+"id": 144,
+"tier": 9,
+"wins": 4,
+"n": 4,
+"label": "Team Life Path 28 on Universal Day 3",
+"match": {
+"lp": 28,
+"ud": 3
+}
+}
+]

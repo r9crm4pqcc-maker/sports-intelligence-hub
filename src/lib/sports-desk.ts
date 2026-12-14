@@ -1,3 +1,4 @@
+import { activeReportedCodes } from "./sports-baseline-codes";
 import { soccerMirrorWarning, type PositionInjury } from "./sports-final-rules";
 import type { ESPNGame, OddsBlock } from "./espn";
 import { runCascade, simulateCascade, type CascadeResult, type CascadeSim } from "./sports-cascade";
@@ -74,6 +75,8 @@ export type DeskRead = {
     deciderLabel: string;
     steps: { tier: string; label: string; side: "home" | "away" | null; detail: string }[];
     hits: string[];
+    /** User-reported codes that apply to each side. Shown only; never part of the pick. */
+    reported?: { home: string[]; away: string[] };
     against: number;
     agree: number;
     codes: { home: string[]; away: string[] };
@@ -437,6 +440,10 @@ function nflWeightRead(game: ESPNGame, vote: VoteResult | null, homeRate: number
   return { score, notes };
 }
 
+function reportedLines(vote: VoteResult, side: "home" | "away", game: ESPNGame): string[] {
+  return activeReportedCodes(vote, side, game.league, game.neutralSite ?? false).map((code) => `#${code.id} ${code.label} · ${code.wins}/${code.n} reported`);
+}
+
 export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: string[], awayOuts: string[], injuryFeed: boolean, weights: Weights, memory?: PatternMemory | null, injuries?: { home: PositionInjury[]; away: PositionInjury[] }): DeskRead {
   const buckets = symbolicEdges(vote);
   const factors: FactorRead[] = [];
@@ -614,7 +621,7 @@ export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: str
     lean: cascade ? null : fights && decodeSide && pick !== decodeSide ? `Read · ${decodeName}` : null,
     avoid,
     ...(cascade && sim ? {
-      cascade: { decider: cascade.decider, deciderLabel: cascade.deciderLabel, steps: cascade.steps, hits: cascade.hits.map((hit) => `${hit.label} · ${hit.status} ${hit.wins}/${hit.n}`), against: cascade.against, agree: cascade.agree, codes: cascade.codes, ud: cascade.ud },
+      cascade: { decider: cascade.decider, deciderLabel: cascade.deciderLabel, steps: cascade.steps, hits: cascade.hits.map((hit) => `${hit.label} · ${hit.status} ${hit.wins}/${hit.n}`), against: cascade.against, agree: cascade.agree, codes: cascade.codes, ud: cascade.ud, reported: { home: reportedLines(vote!, "home", game), away: reportedLines(vote!, "away", game) } },
       sim: { iterations: sim.iterations, homeWinPct: sim.homeWinPct, awayWinPct: sim.awayWinPct, confidence: sim.confidence },
     } : {}),
   };

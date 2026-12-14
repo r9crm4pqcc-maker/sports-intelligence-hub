@@ -1,7 +1,7 @@
 // The ordered sports cascade: every game resolves to a winner. Tiers are read top-down and the
 // first tier that names a side decides. Lower tiers never reverse a higher one. Pattern memory
 // (real finished games only) can overrule the order only when its strong codes all agree.
-import { jerseyAlchemy, sevenDayInjuryCount, collegeUsageRead, type PositionInjury } from "./sports-final-rules";
+import { jerseyAlchemy, calendarMirror, luckyOnDay, sevenDayInjuryCount, collegeUsageRead, type PositionInjury } from "./sports-final-rules";
 import { sportsNameReading } from "./sports-name-reading";
 import { dayRel, matchupRel, chartKey, relWord } from "./sports-compat-chart";
 import { patternHits, patternNet, tierHold, type PatternHit, type PatternMemory, type PatternSide } from "./sports-patterns";
@@ -229,9 +229,16 @@ export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResul
     const h = dayRel(chartKey(vote.reads.home.name), ud), a = dayRel(chartKey(vote.reads.away.name), ud);
     const hv = sportsNameReading(names.home).firstVowel, av = sportsNameReading(names.away).firstVowel;
     const jerseyFit = (side: PatternSide) => vote.entities.filter(e => e.side === side && e.jersey).reduce((s, e) => s + dayRel(jerseyAlchemy(e.jersey), ud), 0);
-    const side = !vote.reads.home.name || !vote.reads.away.name ? null : cmp(h, a) ?? cmp(dayRel(chartKey(hv), ud), dayRel(chartKey(av), ud)) ?? cmp(jerseyFit("home"), jerseyFit("away"));
+    // Day mirror and lucky-number day sit last: they only break a tie nothing above could.
+    const calendarDay = vote.dayOfMonth?.compound ?? null;
+    const onSide = (side: PatternSide) => vote.entities.filter(e => e.side === side);
+    const mirrorFit = (side: PatternSide) => onSide(side).reduce((s, e) => s + calendarMirror(e.jersey, calendarDay), 0);
+    const lucky = { home: luckyOnDay(onSide("home"), calendarDay), away: luckyOnDay(onSide("away"), calendarDay) };
+    const side = !vote.reads.home.name || !vote.reads.away.name ? null : cmp(h, a) ?? cmp(dayRel(chartKey(hv), ud), dayRel(chartKey(av), ud)) ?? cmp(jerseyFit("home"), jerseyFit("away")) ?? cmp(mirrorFit("home"), mirrorFit("away")) ?? cmp(lucky.home.length, lucky.away.length);
+    const mirrors = vote.entities.filter(e => calendarMirror(e.jersey, calendarDay)).map(e => `${e.name} #${e.jersey} ${calendarMirror(e.jersey, calendarDay) === 2 ? "is" : "reduces to"} the ${calendarDay}th`).join("; ");
+    const luckyNames = [...lucky.home, ...lucky.away].join(", ");
     const jerseys = vote.entities.filter(e => e.jersey).map(e => `${e.name} #${e.jersey}→${jerseyAlchemy(e.jersey)}`).join("; ");
-    add("seasoning", side, `First letters: ${names.home} ${show(vote.reads.home.name)}, ${names.away} ${show(vote.reads.away.name)} on a ${ud} day. First vowels ${show(hv)} / ${show(av)}.${jerseys ? ` Jersey alchemy: ${jerseys}.` : " No jerseys on file."}${side ? ` ${names[side]}.` : " Even."}`);
+    add("seasoning", side, `First letters: ${names.home} ${show(vote.reads.home.name)}, ${names.away} ${show(vote.reads.away.name)} on a ${ud} day. First vowels ${show(hv)} / ${show(av)}.${jerseys ? ` Jersey alchemy: ${jerseys}.` : " No jerseys on file."}${mirrors ? ` Day mirror: ${mirrors}.` : ""}${luckyNames ? ` Lucky number ${calendarDay} on the ${calendarDay}th: ${luckyNames}.` : ""}${side ? ` ${names[side]}.` : " Even."}`);
   }
   add("home", "home", opts.neutralSite ? `Every tier is even. ${names.home} is the listed home side.` : `Every tier is even. ${names.home} is at home.`);
 

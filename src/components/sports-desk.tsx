@@ -9,7 +9,7 @@ import { buildPatternMemory, patternLabel, type LedgerRow, type PatternMemory } 
 import { loadPatternSeeds } from "@/lib/sports-pattern-seed";
 import { TIER_LABEL, type CascadeTier } from "@/lib/sports-cascade";
 import { SportsFutures } from "./sports-futures";
-import { REPORTED_BASELINE_CODES } from "@/lib/sports-baseline-codes";
+import { REPORTED_CODES, REPORTED_EXTRA_CODES, REPORTED_TIER_NAMES, OBSERVED_DAY_CODES } from "@/lib/sports-baseline-codes";
 import { fetchAutoMatchup, type AutoMatchup } from "@/lib/espn-auto";
 import { parsePositionInjuries, type PositionInjury } from "@/lib/sports-final-rules";
 import heroImage from "@/assets/sauce-hero.jpg.asset.json";
@@ -432,9 +432,23 @@ function Board({ loading, error, date, today, league, rows, favorites, calls, pa
       </div>
 
       <details className="rounded-2xl border border-border bg-card p-5">
-        <summary className="cursor-pointer text-sm font-semibold">FINAL UPDATE · Reported baseline codes</summary>
-        <p className="mt-3 text-xs text-muted-foreground">User-reported examples only, not independently verified. These counts do not alter picks or measured accuracy. The full 144-code source is still needed.</p>
-        <ul className="mt-3 space-y-2">{REPORTED_BASELINE_CODES.map(code => <li key={code.label} className="flex justify-between gap-3 text-sm"><span>{code.label} · {code.kind}</span><span className="shrink-0 text-primary">{code.wins}/{code.n} · {Math.round(100 * code.wins / code.n)}% reported</span></li>)}</ul>
+        <summary className="cursor-pointer text-sm font-semibold">Your code list · {REPORTED_CODES.length} codes</summary>
+        <p className="mt-3 text-xs text-muted-foreground">These are the counts from your update file (2026 NFL, weeks 1–11). They show on a game when they apply. They are small samples and do not change the pick or the measured hit rate.</p>
+        {[9, 8, 7, 6, 5, 4, 3, 2, 1].map(tier => (
+          <details key={tier} className="mt-3 border-t border-border pt-3">
+            <summary className="cursor-pointer text-sm font-semibold">Tier {tier} · {REPORTED_TIER_NAMES[tier]} · {REPORTED_CODES.filter(code => code.tier === tier).length}</summary>
+            <ul className="mt-2 space-y-1.5">{REPORTED_CODES.filter(code => code.tier === tier).map(code => <li key={code.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-sm"><span className="min-w-0">#{code.id} {code.label}</span><span className="shrink-0 text-primary">{code.wins}/{code.n} · {Math.round(100 * code.wins / code.n)}%</span></li>)}</ul>
+          </details>
+        ))}
+        <details className="mt-3 border-t border-border pt-3">
+          <summary className="cursor-pointer text-sm font-semibold">Colors, totals and kickoff windows · {REPORTED_EXTRA_CODES.length}</summary>
+          <ul className="mt-2 space-y-1.5">{REPORTED_EXTRA_CODES.map(code => <li key={code.label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-sm"><span className="min-w-0">{code.label} · {code.kind}</span><span className="shrink-0 text-primary">{code.wins}/{code.n} · {Math.round(100 * code.wins / code.n)}%</span></li>)}</ul>
+        </details>
+        <details className="mt-3 border-t border-border pt-3">
+          <summary className="cursor-pointer text-sm font-semibold">Seen on one day · {OBSERVED_DAY_CODES.length}</summary>
+          <p className="mt-2 text-xs text-muted-foreground">Noticed after the games on one date. No record yet, so no percentage. Jersey and lucky-number day matches break ties only.</p>
+          <ul className="mt-2 space-y-1.5">{OBSERVED_DAY_CODES.map(code => <li key={code.label} className="text-sm"><span className="font-semibold">{code.label}</span><span className="text-muted-foreground"> — {code.example}</span></li>)}</ul>
+        </details>
       </details>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       {loading ? <p className="sr-only">Loading this slate.</p> : null}
@@ -743,6 +757,18 @@ function Matchup({ row, desk, snapshot, onBack, onStar, onSave, catalog }: { row
               </li>
             ))}
           </ol>
+          {read.cascade.reported && (read.cascade.reported.home.length || read.cascade.reported.away.length) ? (
+            <div className="mt-4 border-t border-border pt-4">
+              <h3 className="text-sm font-semibold">Codes from your list on this game</h3>
+              <p className="mt-1 text-xs text-muted-foreground">Your reported counts. Shown for reference; they do not move the pick.</p>
+              {(["away", "home"] as const).map(side => read.cascade!.reported![side].length ? (
+                <div key={side} className="mt-2">
+                  <p className="text-xs font-bold uppercase text-primary">{side === "home" ? row.game.homeTeam : row.game.awayTeam}</p>
+                  <ul className="mt-1 space-y-1 text-xs text-muted-foreground">{read.cascade!.reported![side].map(line => <li key={line}>{line}</li>)}</ul>
+                </div>
+              ) : null)}
+            </div>
+          ) : null}
         </section>
       ) : null}
       <section className="grid gap-3">
