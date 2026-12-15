@@ -3,6 +3,7 @@ import { getTeamMeta, SPORTS_TEAM_GROUPS, TEAM_ALIASES, type DateTuple, type Tea
 import { TEAM_COLORS } from "./sports-colors.ts";
 import { EXTRA_SPORTS_RECORDS } from "./sports-catalog-seeds";
 import masterHistory from "./master-history.json";
+import { writeCatalogStorage, readCatalogStorage } from "./catalog-storage";
 
 export type SportsCatalogKind = "team" | "person" | "city" | "stadium";
 export type SportsPersonRole = "player" | "pitcher" | "quarterback" | "goalie" | "coach" | "manager" | "owner" | "staff";
@@ -214,11 +215,9 @@ const BASE_CATALOG = buildBaseCatalog();
 const BASE_BY_ID = new Map(BASE_CATALOG.map((record) => [record.id, record]));
 const BASE_IDS = new Set(BASE_BY_ID.keys());
 
-function parseStoredCatalog(): SportsCatalogRecord[] {
-  if (typeof window === "undefined") return [];
+function validStoredRecords(raw: string | null): SportsCatalogRecord[] {
+  if (!raw) return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
     const value = JSON.parse(raw) as { version?: number; records?: SportsCatalogRecord[] };
     if (value.version !== 1 || !Array.isArray(value.records)) return [];
     return value.records.filter((record) =>
@@ -229,6 +228,68 @@ function parseStoredCatalog(): SportsCatalogRecord[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * Saved records are held in memory and written to IndexedDB in the background,
+ * because the catalog outgrows the localStorage quota. Until the IndexedDB copy
+ * has loaded, memory starts from the legacy localStorage copy; edits made in
+ * that window are replayed on top of the loaded copy.
+ */
+let storedRecords: SportsCatalogRecord[] | null = null;
+let hydration: Promise<void> | null = null;
+let hydrated = false;
+const editedBeforeHydration = new Set<string>();
+const removedBeforeHydration = new Set<string>();
+let saveFailureReported = false;
+
+function flushStoredRecords(): void {
+  const records = storedRecords ?? [];
+  void writeCatalogStorage(STORAGE_KEY, JSON.stringify({ version: 1, records })).then((ok) => {
+    if (ok || saveFailureReported) return;
+    saveFailureReported = true;
+    console.warn("Sports catalog could not be saved on this device; changes last until the page is closed.");
+  });
+}
+
+function hydrateStoredCatalog(): Promise<void> {
+  hydration ??= (async () => {
+    let legacy: string | null = null;
+    try { legacy = window.localStorage.getItem(STORAGE_KEY); } catch { /* Storage may be disabled. */ }
+    const durable = validStoredRecords(await readCatalogStorage(STORAGE_KEY));
+    const memory = storedRecords ?? [];
+    // A legacy copy that outlived an IndexedDB copy is the newer one (fallback save).
+    const overlay = legacy ? memory : memory.filter((record) => editedBeforeHydration.has(record.id));
+    const merged = new Map(durable.map((record) => [record.id, record]));
+    for (const id of removedBeforeHydration) merged.delete(id);
+    for (const record of overlay) merged.set(record.id, record);
+    const changed = legacy !== null || editedBeforeHydration.size > 0 || removedBeforeHydration.size > 0;
+    storedRecords = [...merged.values()];
+    hydrated = true;
+    editedBeforeHydration.clear();
+    removedBeforeHydration.clear();
+    if (changed) flushStoredRecords();
+    if (durable.length) notifyCatalogChanged();
+  })();
+  return hydration;
+}
+
+/** Resolves once the saved catalog has loaded from durable storage. */
+export function whenSportsCatalogLoaded(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  parseStoredCatalog();
+  return hydrateStoredCatalog();
+}
+
+function parseStoredCatalog(): SportsCatalogRecord[] {
+  if (typeof window === "undefined") return [];
+  if (!storedRecords) {
+    let legacy: string | null = null;
+    try { legacy = window.localStorage.getItem(STORAGE_KEY); } catch { /* Storage may be disabled. */ }
+    storedRecords = validStoredRecords(legacy);
+    void hydrateStoredCatalog();
+  }
+  return [...storedRecords];
 }
 
 function readCatalog(): SportsCatalogRecord[] {
@@ -424,7 +485,21 @@ export function validateSportsCatalogRecord(
 
 function persistRecords(records: SportsCatalogRecord[]): void {
   if (typeof window === "undefined") throw new Error("The sports catalog can only be saved in a browser.");
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, records }));
+  const previous = new Map(parseStoredCatalog().map((record) => [record.id, record]));
+  if (!hydrated) {
+    const kept = new Set<string>();
+    for (const record of records) {
+      kept.add(record.id);
+      removedBeforeHydration.delete(record.id);
+      if (previous.get(record.id) !== record) editedBeforeHydration.add(record.id);
+    }
+    for (const id of previous.keys()) {
+      if (!kept.has(id)) { removedBeforeHydration.add(id); editedBeforeHydration.delete(id); }
+    }
+  }
+  storedRecords = [...records];
+  // Before hydration the durable copy is unknown; the hydration step writes the merged result.
+  if (hydrated) flushStoredRecords();
 }
 
 export function saveSportsCatalogRecord(candidate: SportsCatalogRecord): CatalogSaveResult {
