@@ -61,3 +61,5 @@ use the editor.
 
 - The sports desk pick is runCascade in src/lib/sports-cascade.ts over a runVotes result; it always names a side, lower tiers never reverse a higher one, and simulateCascade's winner must equal the pick. Why: the user's final spec forbids passes and simulator mismatches.
 - Pattern memory is seeded per league from stored finished games, replayed walk-forward, and only counts games dated before the game being read. Why: a result must never grade itself.
+
+- The user's 144 reported codes live in src/lib/sports-reported-codes.json and are display-only on match cards; calendar-day jersey mirror and lucky-number-day sit last inside the seasoning tier. Why: reported counts overlap pattern memory and single-day observations must not outrank the fixed order.

@@ -1,7 +1,7 @@
 // Full 5-part decode (Game Energies, Teams, Key Players, City, Stadium) + Healingood-style date matrix.
 import { reduceNum, lifePath, foundingPath, dayOfYear, luckyNumber, chineseSign, chineseMonthSign, SIGNS, learnedNumberRelation, numberRelation, type Num } from "./vote-decode";
 import { calcPersonalYear } from "./numerology";
-import { compat } from "./gg33";
+import { compat } from "./compat-chart";
 import { fmtMD, healingood } from "./healingood";
 import { sportsCycles, personalHourArc, venueLocalTimeLabel } from "./sports-cycles";
 import { chineseYear, moonPhaseAt } from "./sports-decode";

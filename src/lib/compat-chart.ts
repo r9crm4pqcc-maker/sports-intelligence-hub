@@ -30,7 +30,7 @@ export function compat(a: number, b: number): { rel: Rel; pct: number | null } {
 }
 
 /** Colorology: number → colors. */
-export const GG33_COLORS: Record<number, string[]> = {
+export const HOUSE_COLORS: Record<number, string[]> = {
   1: ["white", "grey", "gray", "beige", "crimson", "bisque"],
   3: ["yellow", "red", "neon", "lime"],
   4: ["green", "blue", "maroon", "indigo", "emerald"],
@@ -55,12 +55,12 @@ export function colorNumbers(name: string): number[] {
   const n = name.trim().toLowerCase();
   if (PRIMARY_COLOR_NUMBERS[n]) return [...PRIMARY_COLOR_NUMBERS[n]];
   const out: number[] = [];
-  for (const [num, list] of Object.entries(GG33_COLORS)) {
+  for (const [num, list] of Object.entries(HOUSE_COLORS)) {
     if (list.some(c => c.includes(" ") ? n.includes(c) : n === c)) out.push(Number(num));
   }
   if (out.length) return out;
   const last = n.split(/\s+/).pop() ?? "";
-  for (const [num, list] of Object.entries(GG33_COLORS)) if (list.includes(last)) out.push(Number(num));
+  for (const [num, list] of Object.entries(HOUSE_COLORS)) if (list.includes(last)) out.push(Number(num));
   return out;
 }
 

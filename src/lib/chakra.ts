@@ -94,7 +94,7 @@ export const CHAKRAS: ChakraProfile[] = [
     affirmations: ["I am connected to the divine", "I am guided and protected", "I am part of something greater"],
     rifeHz: 963,
     status: "Underactive",
-    userRelevance: "KARMIC LESSON 7 — The number 7 is MISSING from your name. Crown chakra connection to higher intelligence, spiritual guidance, and 'the Matrix' coding is an area for growth. When athletes describe being 'in the zone' or 'playing out of their mind' — that is Crown chakra activation. GG33 teaches that 7 (Neptune/Ketu) connects you to the Matrix frequency.",
+    userRelevance: "KARMIC LESSON 7 — The number 7 is MISSING from your name. Crown chakra connection to higher intelligence, spiritual guidance, and 'the Matrix' coding is an area for growth. When athletes describe being 'in the zone' or 'playing out of their mind' — that is Crown chakra activation. The house rules teach that 7 (Neptune/Ketu) connects you to the Matrix frequency.",
     activationPractice: "Sit in silence for 5 minutes every morning — no phone, no music. Look at the night sky weekly. Learn the matrix codes. Clear quartz crystal cluster in your room. Practice 'letting go' during play — trust the training, let the Crown guide.",
     blockSymptoms: ["Feeling disconnected from purpose", "Playing mechanically without flow", "Spiritual emptiness", "Overthinking instead of trusting"],
   },

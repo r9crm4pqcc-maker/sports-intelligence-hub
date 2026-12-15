@@ -45,3 +45,33 @@ describe("FINAL UPDATE rules", () => {
     expect(scanFutures([], "NFL", "2027-02-31")).toEqual([]);
   });
 });
+
+import { dayRoot, calendarMirror, luckyOnDay } from "@/lib/sports-final-rules";
+import { REPORTED_CODES, activeReportedCodes } from "@/lib/sports-baseline-codes";
+
+describe("day-mirror and lucky-day rules", () => {
+  it("reduces the 13th to 4 and keeps master days", () => {
+    expect(dayRoot(13)).toBe(4);
+    expect(dayRoot(22)).toBe(22);
+    expect(dayRoot(20)).toBe(11);
+  });
+  it("scores jersey 13 on the 13th above a jersey that only reduces to it", () => {
+    expect(calendarMirror(13, 13)).toBe(2);
+    expect(calendarMirror(85, 13)).toBe(1);
+    expect(calendarMirror(10, 13)).toBe(0);
+    expect(calendarMirror(undefined, 13)).toBe(0);
+  });
+  it("names only people whose lucky number is the calendar day", () => {
+    const people = [{ side: "home" as const, role: "coach", name: "A", lucky: 13 }, { side: "home" as const, role: "coach", name: "B", lucky: 4 }];
+    expect(luckyOnDay(people, 13)).toEqual(["A"]);
+    expect(luckyOnDay(people, null)).toEqual([]);
+  });
+  it("holds all 144 listed codes and shows them for NFL only without changing the pick", () => {
+    expect(REPORTED_CODES.map((c) => c.id)).toEqual(Array.from({ length: 144 }, (_, i) => i + 1));
+    const vote = runVotes(input);
+    const before = runCascade(vote, { homeName: "Home", awayName: "Away" }).pick;
+    expect(activeReportedCodes({ ...vote }, "home", "NBA")).toEqual([]);
+    activeReportedCodes(vote, "home", "NFL");
+    expect(runCascade(vote, { homeName: "Home", awayName: "Away" }).pick).toBe(before);
+  });
+});

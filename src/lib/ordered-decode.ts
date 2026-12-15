@@ -2,7 +2,7 @@
 // the first layer that separates the two teams decides the pick. No PASS.
 
 import { reduce, digitSum, calcPersonalYear, calcPersonalDay, calcPersonalMonth, calcUniversalDay } from "./numerology";
-import { compat, colorFit } from "./gg33";
+import { compat, colorFit } from "./compat-chart";
 
 export type Side = "home" | "away";
 export type Rel = -1 | 0 | 1; // enemy, neutral, friendly

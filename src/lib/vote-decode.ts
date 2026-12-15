@@ -1,7 +1,7 @@
 import { resolveSportsOrder, SPORTS_DAY_MOOD, OFFICIATING_UNCERTAINTY } from "./sports-layer-policy";
 import { chineseSignFor } from "./chinese-new-year";
 import { calcPersonalDay, calcPersonalYear } from "./numerology";
-import { compat } from "./gg33";
+import { compat } from "./compat-chart";
 // Order alone governs sports; names use first-letter/first-vowel seasoning only.
 import { sportsNameReading } from "./sports-name-reading";
 import { chineseYear, moonPhase, moonPhaseAt } from "./sports-decode";
