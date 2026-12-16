@@ -1,3 +1,4 @@
+import { solarClosing } from "./sports-solar";
 // The ordered sports cascade: every game resolves to a winner. Tiers are read top-down and the
 // first tier that names a side decides. Lower tiers never reverse a higher one. Pattern memory
 // (real finished games only) can overrule the order only when its strong codes all agree.
@@ -211,7 +212,8 @@ export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResul
   }
   // Closing hour — only 1, 8, 9 and 11 are finishing hours; the team whose Life Path matches or sits friendlier with it closes.
   {
-    const close = closingHour(opts.kickoffHour);
+    const solar = solarClosing(vote.solarTiming);
+    const close = solar?.hour ?? closingHour(opts.kickoffHour);
     let side: PatternSide | null = null;
     let detail = "No venue kickoff time on file, so the closing hour is not read.";
     if (close != null) {
@@ -222,6 +224,7 @@ export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResul
         detail = `The game closes in the ${close} hour, a finishing hour. ${side ? `${names[side]} fits it better.` : "Neither team fits it better."}`;
       }
     }
+    detail += solar ? ` Scheduled close ${solar.label}, at longitude ${vote.solarTiming?.longitude} using ${vote.solarTiming?.regulationMinutes} minutes; actual stoppages and overtime are not predicted.` : " Venue wall-clock estimate (+3h); confirmed solar settings are missing.";
     add("closing", side, detail);
   }
   // Tier 6 — seasoning: first letter against the day. Only reached when everything above is even.
@@ -242,7 +245,7 @@ export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResul
   }
   add("home", "home", opts.neutralSite ? `Every tier is even. ${names.home} is the listed home side.` : `Every tier is even. ${names.home} is at home.`);
 
-  const codes = gameCodes(vote, opts.kickoffHour);
+  const codes = gameCodes(vote, solarClosing(vote.solarTiming)?.kickoff ?? opts.kickoffHour);
   const hits = patternHits(opts.memory, codes.home, codes.away);
   const net = patternNet(hits);
   // Kickoff-window codes only shape confidence; they never join the codes that can lead a pick.

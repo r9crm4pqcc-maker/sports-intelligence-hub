@@ -546,7 +546,8 @@ export function buildSportsInput(game: ESPNGame, year: number, month: number, da
       const key = normalizeSportsName(person.name);
       if (!key || excluded.has(key)) return;
       const previous = people.get(key);
-      people.set(key, {...previous, ...person, dob: person.dob || previous?.dob, jersey: person.jersey || previous?.jersey});
+      const custom = catalog.find(r => r.kind === "person" && normalizeSportsName(r.name) === key)?.customLuckyNumber;
+      people.set(key, {...previous, ...person, dob: person.dob || previous?.dob, jersey: person.jersey || previous?.jersey, customLuckyNumber: custom});
     };
     if (candidateMethod && keyRole) {
       const keyPlayers = feed?.keyPlayers || [];
@@ -621,7 +622,7 @@ export function buildSportsInput(game: ESPNGame, year: number, month: number, da
         if (!gematriaPeople.has(key)) gematriaPeople.set(key, { ...person });
       }
     }
-    return {name, founded: league === "UFC" ? tuple(dobs[side]) : tuple(meta?.founded),
+    return {name, customLuckyNumber: catalog.find(r => r.kind === "team" && (normalizeSportsName(r.name) === normalizeSportsName(name) || r.aliases.some(a => normalizeSportsName(a) === normalizeSportsName(name))))?.customLuckyNumber, founded: league === "UFC" ? tuple(dobs[side]) : tuple(meta?.founded),
       colors: meta?.colors || feed?.colors, record: feed?.record || (side === "home" ? game.homeRecord : game.awayRecord) || undefined,
       form: feed?.last10, streak:feed?.streak, splitHome:feed?.homeRecord, splitRoad:feed?.roadRecord, rest:rest(feed?.lastPlayed),
       outs: snapshotOutCount(game.archivedOut, side) ?? outs[name]?.length ?? feed?.outs,
@@ -634,6 +635,7 @@ export function buildSportsInput(game: ESPNGame, year: number, month: number, da
       gematriaPeople:[...gematriaPeople.values()]};
   };
   return {year, month, day, league, eventName:game.eventName, individual:league === "UFC", neutralSite, codeMode, candidateMethod,
+     solarTiming: { startTime: game.startTime, longitude: catalog.find(r => r.kind === "stadium" && (normalizeSportsName(r.name) === normalizeSportsName(stadiumName) || r.aliases.some(a => normalizeSportsName(a) === normalizeSportsName(stadiumName))))?.venueLongitude, regulationMinutes: catalog.find(r => r.kind === "stadium" && (normalizeSportsName(r.name) === normalizeSportsName(stadiumName) || r.aliases.some(a => normalizeSportsName(a) === normalizeSportsName(stadiumName))))?.regulationMinutes },
      gameStartTime:game.startTime, venueTimeZone:venueTimeZone(cityName, stadiumName) ?? undefined,
      region: game.venueRegion || game.venueCountry || readableVenueRegion(auto?.venueState),
     priorNumbers:auto?.priorNumbers, sharedSeries:auto?.sharedSeries,

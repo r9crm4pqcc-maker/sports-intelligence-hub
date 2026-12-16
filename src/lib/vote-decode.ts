@@ -1,3 +1,4 @@
+import type { SolarTimingInput } from "./sports-solar";
 import { resolveSportsOrder, SPORTS_DAY_MOOD, OFFICIATING_UNCERTAINTY } from "./sports-layer-policy";
 import { chineseSignFor } from "./chinese-new-year";
 import { calcPersonalDay, calcPersonalYear } from "./numerology";
@@ -484,6 +485,7 @@ export const SPECIAL_NUMBERS: Record<number, string> = {
 
 // ── Inputs ──────────────────────────────────────────────────────────────────
 export interface VotePerson {
+  customLuckyNumber?: number;
   name: string;
   role: SportsPersonRole;
   dob?: string;
@@ -493,6 +495,7 @@ export interface VotePerson {
   lineupSourceUpdated?: string;
 }
 export interface VoteTeam {
+  customLuckyNumber?: number;
   name: string;
   shortName?: string;
   founded?: [number, number, number];
@@ -512,6 +515,7 @@ export interface VoteTeam {
   gematriaPeople?: VotePerson[];
 }
 export interface VoteInput {
+  solarTiming?: SolarTimingInput;
   personalTrainingThrough?: string;
   personalTrainingGameIds?: string[];
   /** Offline fitting may request raw rule contributions. No results enter this input. */
@@ -619,6 +623,7 @@ export interface VoteDecision {
   lunar: string;
 }
 export interface VoteResult {
+  solarTiming?: SolarTimingInput;
   entities: EntityProfile[];
   gameDayOfYear: number;
   votes: Vote[];
@@ -1208,6 +1213,7 @@ export function runVotes(inp: VoteInput): VoteResult {
   for (const side of ["home", "away"] as const) {
     const t = inp[side],
       team = profile(side, inp.individual ? "Fighter" : "Team", t.name, t.founded, !inp.individual);
+    if (t.customLuckyNumber != null) team.lucky = t.customLuckyNumber;
     reads[side].lp = team.lp;
     reads[side].foundedDay = team.secondary;
     reads[side].sign = team.yearSign;
@@ -1215,6 +1221,7 @@ export function runVotes(inp: VoteInput): VoteResult {
     for (const p of t.people) {
       const entity = profile(side, p.role, p.name, parseDob(p.dob) ?? undefined);
       if (p.jersey) entity.jersey = p.jersey;
+      if (p.customLuckyNumber != null) entity.lucky = p.customLuckyNumber;
     }
   }
   const pair = (side: Side, a: Num | undefined, b: Num | undefined, label: string, id: string, priority: number) => {
@@ -1352,6 +1359,7 @@ export function runVotes(inp: VoteInput): VoteResult {
   // No weighted probability is inferred from an ordered reading.
   const confidence = 50;
   return {
+    solarTiming: inp.solarTiming,
     entities,
     gameDayOfYear: 0,
     votes,

@@ -29,6 +29,13 @@
       "when": 1795719255582,
       "tag": "0003_prediction_training",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797455388828,
+      "tag": "0004_sports_lucky_and_venue_settings",
+      "breakpoints": true
     }
   ]
 }

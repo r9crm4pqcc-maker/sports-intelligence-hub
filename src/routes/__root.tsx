@@ -13,6 +13,7 @@ import { ClientOnly } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
 import { supabase } from "@/integrations/supabase/client";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { SportsDepthProvider } from "@/components/sports-depth-settings";
 import { Toaster } from "@/components/ui/sonner";
 
 import appCss from "../styles.css?url";
@@ -139,9 +140,9 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <TooltipProvider>
         <ClientOnly fallback={<div className="grid min-h-screen place-items-center text-sm text-muted-foreground">Loading…</div>}>
-            <AppShell>
+            <SportsDepthProvider><AppShell>
               <Outlet />
-            </AppShell>
+            </AppShell></SportsDepthProvider>
         </ClientOnly>
         <Toaster />
       </TooltipProvider>

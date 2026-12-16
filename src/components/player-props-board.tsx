@@ -344,6 +344,17 @@ function PlayerCard({ player: p, rank }: { player: ScoredPlayerProp; rank: numbe
           <span className="text-xs text-muted-foreground">No role watchlist for this position</span>
         )}
       </div>
+      {p.touchdown && <details className="mt-3 rounded-lg border border-border p-3 text-xs"><summary className="cursor-pointer font-semibold text-primary">Touchdown evidence · {p.touchdown.games} prior team games</summary>
+        {p.touchdown.games ? <div className="mt-2 space-y-2">
+          <p>{p.touchdown.touchdowns} rushing / receiving TDs · scored in {p.touchdown.scoredGames}/{p.touchdown.games} games · 2+ TDs in {p.touchdown.multiGames}/{p.touchdown.games}. Passing TDs are excluded.</p>
+          <p>Observed TD distances: {Object.entries(p.touchdown.bands).map(([band, n]) => `${band}: ${n}`).join(" · ")}</p>
+          <p>{p.touchdown.redZone == null ? "Red-zone play detail unavailable." : `Red-zone rushes + targets: ${p.touchdown.redZone}/${p.touchdown.redZoneTeam} identified team opportunities across ${p.touchdown.redZoneGames} games. Incomplete/ambiguous play text is excluded; this is not snap share.`}</p>
+          {p.touchdown.modelAny != null && <p>Poisson illustration: 1+ {(p.touchdown.modelAny * 100).toFixed(1)}% · 2+ {((p.touchdown.modelMulti ?? 0) * 100).toFixed(1)}%. Assumes a constant TD rate, includes team games even when a player was absent, and is not a calibrated betting probability.</p>}
+          <p>Last six completed team games before kickoff only. No exact yardage forecast, no guarantee; evidence does not override the fixed decode order.</p>
+          <div className="flex flex-wrap gap-2">{p.touchdown.sources.map((url, i) => <a key={url} href={url} target="_blank" rel="noreferrer" className="text-primary underline">Game {i + 1} source</a>)}</div>
+        </div> : <p className="mt-2">No usable completed-game touchdown history. No frequency or probability is inferred.</p>}
+        {p.touchdown.unavailable > 0 && <p className="mt-2 text-muted-foreground">{p.touchdown.unavailable} history request(s) unavailable; this sample is incomplete.</p>}
+      </details>}
       <p className="mt-3 text-xs text-muted-foreground">{p.signals.find((s) => s.delta > 0)?.label ?? (p.score < 0 ? "Competing signals — caution" : "No positive player signal on this date")}</p>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <span className="text-xs text-muted-foreground">

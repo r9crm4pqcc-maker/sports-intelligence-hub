@@ -1,0 +1,14 @@
+CREATE TABLE public.sports_lucky_numbers (user_id uuid NOT NULL, entity_kind text NOT NULL CHECK(entity_kind IN ('team','person')), entity_name text NOT NULL CHECK(length(entity_name) BETWEEN 1 AND 150), lucky_number integer NOT NULL CHECK(lucky_number BETWEEN 1 AND 999), source_note text NOT NULL DEFAULT '', PRIMARY KEY(user_id,entity_kind,entity_name));
+CREATE TABLE public.sports_venue_settings (user_id uuid NOT NULL, venue_name text NOT NULL CHECK(length(venue_name) BETWEEN 1 AND 150), longitude double precision NOT NULL CHECK(longitude BETWEEN -180 AND 180), regulation_minutes integer NOT NULL CHECK(regulation_minutes BETWEEN 1 AND 600), source_note text NOT NULL DEFAULT '', PRIMARY KEY(user_id,venue_name));
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.sports_lucky_numbers, public.sports_venue_settings TO authenticated;
+GRANT ALL ON public.sports_lucky_numbers, public.sports_venue_settings TO service_role;
+ALTER TABLE public.sports_lucky_numbers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sports_venue_settings ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own_lucky_read ON public.sports_lucky_numbers FOR SELECT TO authenticated USING(user_id=(select auth.uid()));
+CREATE POLICY own_lucky_insert ON public.sports_lucky_numbers FOR INSERT TO authenticated WITH CHECK(user_id=(select auth.uid()));
+CREATE POLICY own_lucky_update ON public.sports_lucky_numbers FOR UPDATE TO authenticated USING(user_id=(select auth.uid())) WITH CHECK(user_id=(select auth.uid()));
+CREATE POLICY own_lucky_delete ON public.sports_lucky_numbers FOR DELETE TO authenticated USING(user_id=(select auth.uid()));
+CREATE POLICY own_venue_read ON public.sports_venue_settings FOR SELECT TO authenticated USING(user_id=(select auth.uid()));
+CREATE POLICY own_venue_insert ON public.sports_venue_settings FOR INSERT TO authenticated WITH CHECK(user_id=(select auth.uid()));
+CREATE POLICY own_venue_update ON public.sports_venue_settings FOR UPDATE TO authenticated USING(user_id=(select auth.uid())) WITH CHECK(user_id=(select auth.uid()));
+CREATE POLICY own_venue_delete ON public.sports_venue_settings FOR DELETE TO authenticated USING(user_id=(select auth.uid()));

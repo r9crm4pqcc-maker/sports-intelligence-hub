@@ -1,0 +1,152 @@
+[
+  {
+    "name": "Highmark Stadium",
+    "longitude": -78.787,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Hard Rock Stadium",
+    "longitude": -80.2389,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Gillette Stadium",
+    "longitude": -71.2643,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "MetLife Stadium",
+    "longitude": -74.0742,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "M&T Bank Stadium",
+    "longitude": -76.6227,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Paycor Stadium",
+    "longitude": -84.516,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Huntington Bank Field",
+    "longitude": -81.6995,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Acrisure Stadium",
+    "longitude": -80.0158,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "NRG Stadium",
+    "longitude": -95.4107,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Lucas Oil Stadium",
+    "longitude": -86.1639,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "EverBank Stadium",
+    "longitude": -81.6373,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Nissan Stadium",
+    "longitude": -86.7713,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Empower Field at Mile High",
+    "longitude": -105.02,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Arrowhead Stadium",
+    "longitude": -94.4839,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Allegiant Stadium",
+    "longitude": -115.1833,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "SoFi Stadium",
+    "longitude": -118.339,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "AT&T Stadium",
+    "longitude": -97.0945,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Lincoln Financial Field",
+    "longitude": -75.1675,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Northwest Stadium",
+    "longitude": -76.8645,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Soldier Field",
+    "longitude": -87.6167,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Ford Field",
+    "longitude": -83.0456,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Lambeau Field",
+    "longitude": -88.0622,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "U.S. Bank Stadium",
+    "longitude": -93.2575,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Mercedes-Benz Stadium",
+    "longitude": -84.4008,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Bank of America Stadium",
+    "longitude": -80.853,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Caesars Superdome",
+    "longitude": -90.0812,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Raymond James Stadium",
+    "longitude": -82.5033,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "State Farm Stadium",
+    "longitude": -112.2626,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Levi's Stadium",
+    "longitude": -121.9695,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  },
+  {
+    "name": "Lumen Field",
+    "longitude": -122.3316,
+    "source": "https://github.com/ansh757/nfl-predictor/blob/master/agent-service/utils/venues.py"
+  }
+]

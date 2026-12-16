@@ -1,3 +1,4 @@
+import { SportsDepthSettings } from "./sports-depth-settings";
 import { memo, startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, CalendarDays, ChevronRight, Clock, Database, MapPin, Search, Star } from "lucide-react";
 import { Link, useLocation, useSearch } from "@/lib/wouter";
@@ -309,6 +310,7 @@ function Desk() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-5">
+      <SportsDepthSettings />
       {saveFailed && (
         <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
           <AlertTriangle className="h-4 w-4 shrink-0" />

@@ -61,6 +61,31 @@ export type Database = {
         }
         Relationships: []
       }
+      sports_lucky_numbers: {
+        Row: {
+          entity_kind: string
+          entity_name: string
+          lucky_number: number
+          source_note: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          entity_kind: string
+          entity_name: string
+          lucky_number: number
+          source_note?: string
+          user_id: string
+        }
+        Update: {
+          entity_kind?: string
+          entity_name?: string
+          lucky_number?: number
+          source_note?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       sports_people_edits: {
         Row: {
           game_key: string
@@ -124,6 +149,31 @@ export type Database = {
           facts?: NonNullable<Json>
           research_key?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      sports_venue_settings: {
+        Row: {
+          longitude: number
+          regulation_minutes: number
+          source_note: string
+          user_id: string
+          venue_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          longitude: number
+          regulation_minutes: number
+          source_note?: string
+          user_id: string
+          venue_name: string
+        }
+        Update: {
+          longitude?: number
+          regulation_minutes?: number
+          source_note?: string
+          user_id?: string
+          venue_name?: string
         }
         Relationships: []
       }

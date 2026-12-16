@@ -1,3 +1,4 @@
+import { loadTouchdownHistory, touchdownDepth, type TDDepth } from "./touchdown-depth";
 import { espnFetch, getLeagueInfo, type ESPNGame } from "./espn";
 import { buildSportsInput } from "./sports-matchup";
 import { normalizeSportsName, dateTuple, type SportsCatalogRecord } from "./sports-catalog";
@@ -14,6 +15,7 @@ export type RosterAthlete = {
   opponentName: string; opponentAbbr: string; gameId: string; league: string; isHome: boolean;
 };
 export type ScoredPlayerProp = RosterAthlete & {
+  touchdown?: TDDepth;
   score: number; alignment: string; lifePathLabel: string; personalYearLabel: string; personalMonthLabel: string;
   propCalls: string[]; signals: { label: string; delta: number }[];
   input: VoteInput; ageCaution: string | null;
@@ -40,7 +42,7 @@ export function propCalloutsForPlayer(league: string, position: string): string[
 }
 export function playerInput(athlete: RosterAthlete, baseline: VoteInput): VoteInput {
   const side = athlete.isHome ? "home" : "away";
-  const person: VotePerson = { name: athlete.name, role: athlete.position === "QB" ? "quarterback" : /^(SP|RP|P)$/.test(athlete.position) && athlete.league === "MLB" ? "pitcher" : athlete.position === "G" && athlete.league === "NHL" ? "goalie" : "player", dob: athlete.dob, jersey: athlete.jersey, dateSourceUrl: athlete.sourceUrl };
+  const person: VotePerson = { name: athlete.name, role: athlete.position === "QB" ? "quarterback" : /^(SP|RP|P)$/.test(athlete.position) && athlete.league === "MLB" ? "pitcher" : athlete.position === "G" && athlete.league === "NHL" ? "goalie" : "player", dob: athlete.dob, jersey: athlete.jersey, customLuckyNumber: baseline[side].people.find(p => normalizeSportsName(p.name) === normalizeSportsName(athlete.name))?.customLuckyNumber, dateSourceUrl: athlete.sourceUrl };
   return { ...baseline, [side]: { ...baseline[side], people: [...baseline[side].people, person] } };
 }
 // Isolate the athlete's contribution using the SAME order-only production scorer.
@@ -92,6 +94,8 @@ export async function loadAlignedPropsForGames(league: string, games: ESPNGame[]
       if (cancelled()) return;
       const raw = buildSportsInput(game, year, month, day, league, catalog);
       const baseline: VoteInput = { ...raw, home: { ...raw.home, people: raw.home.people.filter(p => /^(coach|manager|owner|staff)$/.test(p.role)), gematriaPeople: [] }, away: { ...raw.away, people: raw.away.people.filter(p => /^(coach|manager|owner|staff)$/.test(p.role)), gematriaPeople: [] } };
+      let history: Awaited<ReturnType<typeof loadTouchdownHistory>> | undefined;
+      if (league === "NFL") { try { history = await loadTouchdownHistory(roster[0]?.teamId ?? (isHome ? game.homeTeamId : game.awayTeamId) ?? "", year, game.startTime, cancelled); } catch { history = { games: [], unavailable: 1 }; } }
       for (let n = 0; n < roster.length; n++) {
         if (cancelled()) return;
         const source = roster[n];
@@ -99,7 +103,8 @@ export async function loadAlignedPropsForGames(league: string, games: ESPNGame[]
         const stored = catalog.find(p => p.kind === "person" && normalizeSportsName(p.name) === normalizeSportsName(source.name));
         const athlete = { ...source, dob: stored?.date ?? source.dob, jersey: stored?.jersey || source.jersey, sourceUrl: stored?.sourceUrl ?? source.sourceUrl };
         totalScanned++;
-        const score = scorePlayerForGameDay(athlete, baseline);
+        const score = scorePlayerForGameDay(athlete, { ...baseline, [isHome ? "home" : "away"]: { ...baseline[isHome ? "home" : "away"], people: [...baseline[isHome ? "home" : "away"].people, { name: athlete.name, role: "player", customLuckyNumber: stored?.customLuckyNumber }] } });
+        if (score && history && /^(QB|RB|FB|WR|TE)$/.test(athlete.position)) score.touchdown = touchdownDepth(history.games, athlete.name, athlete.teamId, roster.map(p => p.name), game.startTime, history.unavailable);
         if (score) players.push(score); else missing.push(athlete);
         // Let input/scroll events run while full rosters are decoded.
         if (n % 8 === 0) await new Promise(resolve => setTimeout(resolve, 0));

@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import { useSportsDepth } from "@/components/sports-depth-settings";
 import { getTeamMeta, SPORTS_TEAM_GROUPS, TEAM_ALIASES, type DateTuple, type TeamMeta } from "./sports-data.ts";
 import { TEAM_COLORS } from "./sports-colors.ts";
 import { EXTRA_SPORTS_RECORDS } from "./sports-catalog-seeds";
@@ -18,6 +19,10 @@ const LEARNED_FOUNDING_DATE_OVERRIDES: Record<string, { date: string; sourceUrl:
 };
 
 export interface SportsCatalogRecord {
+  /** Account-only overlay, never persisted into the shared catalog. */
+  customLuckyNumber?: number;
+  venueLongitude?: number;
+  regulationMinutes?: number;
   id: string;
   kind: SportsCatalogKind;
   name: string;
@@ -433,7 +438,25 @@ export function ingestSportsFeed(rows: Array<{name: string; competition: string;
 }
 
 export function useSportsCatalog(): SportsCatalogRecord[] {
-  return useSyncExternalStore(subscribeCatalog, getSportsCatalogSnapshot, () => BASE_CATALOG);
+  const records = useSyncExternalStore(subscribeCatalog, getSportsCatalogSnapshot, () => BASE_CATALOG);
+  const settings = useSportsDepth();
+  return useMemo(() => {
+    if (!settings.lucky.length && !settings.venues.length) return records;
+    const overlay = [...records];
+    for (const r of settings.lucky) {
+      const i = overlay.findIndex(p => p.kind === r.entity_kind && (normalizeSportsName(p.name) === r.entity_name || p.aliases.some(a => normalizeSportsName(a) === r.entity_name)));
+      const base = i >= 0 ? overlay[i]! : emptyRecord(r.entity_kind as SportsCatalogKind, r.entity_name, "user");
+      const next = { ...base, customLuckyNumber: r.lucky_number };
+      if (i >= 0) overlay[i] = next; else overlay.push(next);
+    }
+    for (const r of settings.venues) {
+      const i = overlay.findIndex(p => p.kind === "stadium" && (normalizeSportsName(p.name) === r.venue_name || p.aliases.some(a => normalizeSportsName(a) === r.venue_name)));
+      const base = i >= 0 ? overlay[i]! : emptyRecord("stadium", r.venue_name, "user");
+      const next = { ...base, venueLongitude: r.longitude, regulationMinutes: r.regulation_minutes };
+      if (i >= 0) overlay[i] = next; else overlay.push(next);
+    }
+    return overlay;
+  }, [records, settings]);
 }
 
 export function isBuiltInCatalogRecord(id: string): boolean {
@@ -533,6 +556,9 @@ export function saveSportsCatalogRecord(candidate: SportsCatalogRecord): Catalog
       : candidate.colorRevision,
     sourceConflictDates: candidate.date ? [] : candidate.sourceConflictDates ?? [],
   };
+  delete normalized.customLuckyNumber;
+  delete normalized.venueLongitude;
+  delete normalized.regulationMinutes;
   const saved = parseStoredCatalog().filter((record) => record.id !== normalized.id);
   saved.push(normalized);
   try {
