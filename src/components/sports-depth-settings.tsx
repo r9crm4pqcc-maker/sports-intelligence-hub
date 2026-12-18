@@ -34,7 +34,7 @@ function LoadedDepth({ userId, children }: { userId: string; children: ReactNode
 }
 export function SportsDepthProvider({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
-  useEffect(() => { let live = true; void supabase.auth.getSession().then(({ data }) => { if (live) setUserId(data.session?.user.id ?? null); }); const { data } = supabase.auth.onAuthStateChange((_event, session) => setUserId(session?.user.id ?? null)); return () => { live = false; data.subscription.unsubscribe(); }; }, []);
+  useEffect(() => { let live = true, changed = false; void supabase.auth.getSession().then(({ data }) => { if (live && !changed) setUserId(data.session?.user.id ?? null); }); const { data } = supabase.auth.onAuthStateChange((_event, session) => { changed = true; setUserId(session?.user.id ?? null); }); return () => { live = false; data.subscription.unsubscribe(); }; }, []);
   if (userId === undefined) return <p className="p-4 text-muted-foreground">Loading account settings…</p>;
   return userId ? <DepthBoundary key={userId} fallback={children}><Suspense fallback={<p className="p-4 text-muted-foreground">Loading custom sports settings…</p>}><LoadedDepth userId={userId}>{children}</LoadedDepth></Suspense></DepthBoundary> : <DepthContext.Provider value={EMPTY}>{children}</DepthContext.Provider>;
 }

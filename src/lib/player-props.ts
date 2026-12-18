@@ -10,6 +10,7 @@ import { calendarMirror } from "./sports-final-rules";
 const SITE = "https://site.api.espn.com/apis/site/v2/sports";
 const cache = new Map<string, { expires: number; athletes: RosterAthlete[] }>();
 export type RosterAthlete = {
+  customLuckyNumber?: number;
   id: string; name: string; position: string; jersey?: string; dob?: string;
   sourceUrl?: string; status?: string; teamId: string; teamName: string; teamAbbr: string;
   opponentName: string; opponentAbbr: string; gameId: string; league: string; isHome: boolean;
@@ -42,7 +43,7 @@ export function propCalloutsForPlayer(league: string, position: string): string[
 }
 export function playerInput(athlete: RosterAthlete, baseline: VoteInput): VoteInput {
   const side = athlete.isHome ? "home" : "away";
-  const person: VotePerson = { name: athlete.name, role: athlete.position === "QB" ? "quarterback" : /^(SP|RP|P)$/.test(athlete.position) && athlete.league === "MLB" ? "pitcher" : athlete.position === "G" && athlete.league === "NHL" ? "goalie" : "player", dob: athlete.dob, jersey: athlete.jersey, customLuckyNumber: baseline[side].people.find(p => normalizeSportsName(p.name) === normalizeSportsName(athlete.name))?.customLuckyNumber, dateSourceUrl: athlete.sourceUrl };
+  const person: VotePerson = { name: athlete.name, role: athlete.position === "QB" ? "quarterback" : /^(SP|RP|P)$/.test(athlete.position) && athlete.league === "MLB" ? "pitcher" : athlete.position === "G" && athlete.league === "NHL" ? "goalie" : "player", dob: athlete.dob, jersey: athlete.jersey, customLuckyNumber: athlete.customLuckyNumber, dateSourceUrl: athlete.sourceUrl };
   return { ...baseline, [side]: { ...baseline[side], people: [...baseline[side].people, person] } };
 }
 // Isolate the athlete's contribution using the SAME order-only production scorer.
@@ -101,9 +102,9 @@ export async function loadAlignedPropsForGames(league: string, games: ESPNGame[]
         const source = roster[n];
         if (!source) continue;
         const stored = catalog.find(p => p.kind === "person" && normalizeSportsName(p.name) === normalizeSportsName(source.name));
-        const athlete = { ...source, dob: stored?.date ?? source.dob, jersey: stored?.jersey || source.jersey, sourceUrl: stored?.sourceUrl ?? source.sourceUrl };
+        const athlete = { ...source, customLuckyNumber: stored?.customLuckyNumber, dob: stored?.date ?? source.dob, jersey: stored?.jersey || source.jersey, sourceUrl: stored?.sourceUrl ?? source.sourceUrl };
         totalScanned++;
-        const score = scorePlayerForGameDay(athlete, { ...baseline, [isHome ? "home" : "away"]: { ...baseline[isHome ? "home" : "away"], people: [...baseline[isHome ? "home" : "away"].people, { name: athlete.name, role: "player", customLuckyNumber: stored?.customLuckyNumber }] } });
+        const score = scorePlayerForGameDay(athlete, baseline);
         if (score && history && /^(QB|RB|FB|WR|TE)$/.test(athlete.position)) score.touchdown = touchdownDepth(history.games, athlete.name, athlete.teamId, roster.map(p => p.name), game.startTime, history.unavailable);
         if (score) players.push(score); else missing.push(athlete);
         // Let input/scroll events run while full rosters are decoded.

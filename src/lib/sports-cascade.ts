@@ -96,6 +96,7 @@ export function closingHour(kickoffHour: number | null | undefined): number | nu
 }
 
 export function gameCodes(vote: VoteResult, kickoffHour?: number | null): { home: string[]; away: string[]; ud: number | null } {
+  kickoffHour = solarClosing(vote.solarTiming)?.kickoff ?? kickoffHour;
   const ud = chartKey(vote.universalDay);
   const out = { home: [] as string[], away: [] as string[] };
   for (const side of ["home", "away"] as const) {

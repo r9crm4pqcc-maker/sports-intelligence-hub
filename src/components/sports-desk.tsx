@@ -1,3 +1,4 @@
+import { PlayerPropsBoard } from "./player-props-board";
 import { SportsDepthSettings } from "./sports-depth-settings";
 import { memo, startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, CalendarDays, ChevronRight, Clock, Database, MapPin, Search, Star } from "lucide-react";
@@ -344,7 +345,8 @@ function Desk() {
             )}
           </div>
           <div className="chip-row" aria-label="Desk view">
-            <button type="button" aria-pressed={params.get("view") !== "futures"} onClick={() => go({ view: null, game: null })} className="min-h-11 rounded-full border border-border px-5 text-sm font-semibold">Daily picks</button>
+            <button type="button" aria-pressed={!params.get("view") || params.get("view") === "games"} onClick={() => go({ view: null, game: null })} className="min-h-11 rounded-full border border-border px-5 text-sm font-semibold">Daily picks</button>
+            <button type="button" aria-pressed={params.get("view") === "props"} onClick={() => go({ view: "props", game: null })} className="min-h-11 rounded-full border border-primary px-5 text-sm font-semibold text-primary">Player props</button>
             <button type="button" aria-pressed={params.get("view") === "futures"} onClick={() => go({ view: "futures", game: null })} className="min-h-11 rounded-full border border-primary px-5 text-sm font-semibold text-primary">Championship futures</button>
           </div>
           <div className="chip-row">
@@ -359,7 +361,7 @@ function Desk() {
             })}
           </div>
           {gameId && !open ? <p className="rounded-xl border border-border bg-card px-4 py-8 text-sm text-muted-foreground">{selected ? `Reading ${selected.awayTeam} at ${selected.homeTeam}.` : loading ? "Loading this slate." : "That game is not on this slate."}</p> : null}
-          {params.get("view") === "futures" ? <SportsFutures catalog={catalog} league={league} /> : open ? (
+          {params.get("view") === "props" ? <PlayerPropsBoard selectedDate={date} sportId={sport.id} sports={SPORTS.map(s => ({ ...s, description: `${s.label} player reads`, count: 0, loading: false }))} onBack={() => go({ view: null, game: null })} onSportChange={id => go({ sport: id, league: SPORTS.find(s => s.id === id)?.leagues[0] ?? null, game: null })} onDateChange={value => go({ date: value, game: null })} onRefresh={() => {}} refreshing={false} /> : params.get("view") === "futures" ? <SportsFutures catalog={catalog} league={league} /> : open ? (
             <Matchup
               row={open}
               desk={desk}

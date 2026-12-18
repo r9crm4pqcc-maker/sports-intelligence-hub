@@ -61,7 +61,8 @@ export async function loadTouchdownHistory(teamId: string, season: number, befor
   const response = await espnFetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${encodeURIComponent(teamId)}/schedule?season=${season}`);
   if (!response.ok) throw new Error("Touchdown schedule unavailable");
   const data = await response.json();
-  const events = (data.events ?? []).filter((e: any) => Date.parse(e.date) < Date.parse(before) && e.competitions?.[0]?.status?.type?.completed).sort((a: any, b: any) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 6);
+  if (!Array.isArray(data.events)) throw new Error("Invalid touchdown schedule");
+  const events = data.events.filter((e: any) => Date.parse(e.date) < Date.parse(before) && e.competitions?.[0]?.status?.type?.completed).sort((a: any, b: any) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 6);
   const games: TDGame[] = []; let unavailable = 0;
   for (const event of events) {
     if (cancelled()) break;

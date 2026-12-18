@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronDown, Flame, Loader2, Search, ShieldAlert, Users } fr
 import { Button } from "@/components/ui/button";
 import { UsDateInput } from "@/components/us-date-input";
 import { SportPicker, type SportPickerEntry } from "./sport-picker";
-import { fetchESPNGames, type ESPNGame } from "@/lib/espn";
+import { clearESPNGamesCache, fetchESPNGames, type ESPNGame } from "@/lib/espn";
 import { loadAlignedPropsForGames, type ScoredPlayerProp, type RosterAthlete } from "@/lib/player-props";
 import { useSportsCatalog } from "@/lib/sports-catalog";
 import { useSportsTrainingProfile } from "./sports-training";
@@ -122,6 +122,7 @@ export function PlayerPropsBoard({ selectedDate, sports, sportId, onBack, onSpor
             Every dated player on the slate, ranked by the same order-only decode as the game card. Prop labels are watchlists, not live lines.
           </p>
         </div>
+        <Button variant="outline" disabled={loading} onClick={() => { clearESPNGamesCache(); setRevision(v => v + 1); }}>Refresh player reads</Button>
         <label className="text-xs text-muted-foreground">
           Game date
           <UsDateInput
