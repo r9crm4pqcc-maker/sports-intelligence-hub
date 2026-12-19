@@ -361,7 +361,7 @@ function Desk() {
             })}
           </div>
           {gameId && !open ? <p className="rounded-xl border border-border bg-card px-4 py-8 text-sm text-muted-foreground">{selected ? `Reading ${selected.awayTeam} at ${selected.homeTeam}.` : loading ? "Loading this slate." : "That game is not on this slate."}</p> : null}
-          {params.get("view") === "props" ? <PlayerPropsBoard selectedDate={date} sportId={sport.id} sports={SPORTS.map(s => ({ ...s, description: `${s.label} player reads`, count: 0, loading: false }))} onBack={() => go({ view: null, game: null })} onSportChange={id => go({ sport: id, league: SPORTS.find(s => s.id === id)?.leagues[0] ?? null, game: null })} onDateChange={value => go({ date: value, game: null })} onRefresh={() => {}} refreshing={false} /> : params.get("view") === "futures" ? <SportsFutures catalog={catalog} league={league} /> : open ? (
+          {params.get("view") === "props" ? <PlayerPropsBoard selectedDate={date} sportId={sport.id} sports={SPORTS.map(s => ({ ...s, description: `${s.label} player reads`, count: 0, loading: false, partial: false, failed: false }))} onBack={() => go({ view: null, game: null })} onSportChange={id => go({ sport: id, league: SPORTS.find(s => s.id === id)?.leagues[0] ?? null, game: null })} onDateChange={value => go({ date: value, game: null })} onRefresh={() => {}} refreshing={false} /> : params.get("view") === "futures" ? <SportsFutures catalog={catalog} league={league} /> : open ? (
             <Matchup
               row={open}
               desk={desk}

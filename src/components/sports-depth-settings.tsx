@@ -59,7 +59,7 @@ export function SportsDepthSettings() {
       ({ error } = await supabase.from("sports_venue_settings").upsert({ user_id: settings.userId, venue_name: keyName(venue), longitude: lon, regulation_minutes: mins, source_note: source.trim() }));
     }
     if (error) throw new Error("Settings were not saved. Please retry.");
-  }, onSuccess: async () => { await client.invalidateQueries({ queryKey: ["sports-depth", settings.userId] }); setNotice("Saved to your account. Current readings updated; original forecasts are unchanged."); }, onError: e => setNotice(e.message) });
+  }, onSuccess: async () => { await client.invalidateQueries({ queryKey: ["sports-depth", settings.userId] }); setNotice("Saved to your account. Pregame readings updated; completed-game results are unchanged."); }, onError: e => setNotice(e.message) });
   return <details className="rounded-xl border border-border bg-card p-4"><summary className="cursor-pointer font-semibold">Custom numbers & solar timing</summary>
     <p className="my-3 text-sm text-muted-foreground">Numbers only break the final seasoning tie. Solar time uses the Sun, not your phone clock. Neither guarantees a result.</p>
     {!settings.userId && <p className="mb-3 text-sm text-muted-foreground">Sign in in Settings to save custom sports settings.</p>}

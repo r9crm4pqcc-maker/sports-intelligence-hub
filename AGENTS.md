@@ -65,3 +65,6 @@ use the editor.
 - The user's 144 reported codes live in src/lib/sports-reported-codes.json and are display-only on match cards; calendar-day jersey mirror and lucky-number-day sit last inside the seasoning tier. Why: reported counts overlap pattern memory and single-day observations must not outrank the fixed order.
 
 - The sports catalog's saved records live in memory and persist to IndexedDB via src/lib/catalog-storage.ts; the legacy localStorage key is read once and removed only after a committed write, and saves never throw into render. Why: feed-ingested rosters outgrow the localStorage quota and a failed save blanked the dashboard.
+
+- Account-owned lucky-number and solar settings overlay the catalog at read time and must never be persisted into the shared device catalog; fixed hierarchy and completed-game forecasts stay intact. Why: one account’s overrides must not affect another account.
+- Touchdown evidence uses only completed team games strictly before kickoff and separates descriptive frequencies/Poisson illustrations from decode ordering; missing or ambiguous player identities remain unknown. Why: retrospective evidence is not calibrated forward accuracy.
