@@ -28,10 +28,10 @@ export function replaySeason(games: SeasonGame[], league = "NFL"): SeedReplay {
     let vote: VoteResult;
     try { vote = runVotes(item.input); } catch { continue; }
     const hour = typeof item.input.hour === "number" ? item.input.hour : null;
-    const codes = gameCodes(vote, hour);
+    const codes = gameCodes(vote, hour, league);
     if (codes.ud == null) continue;
     const memory = buildPatternMemory(rows, league, item.date);
-    const cascade = runCascade(vote, { homeName: item.game.homeTeam, awayName: item.game.awayTeam, neutralSite: item.input.neutralSite ?? false, memory, kickoffHour: hour });
+    const cascade = runCascade(vote, { homeName: item.game.homeTeam, awayName: item.game.awayTeam, neutralSite: item.input.neutralSite ?? false, league, memory, kickoffHour: hour });
     const winner = home === away ? "tie" : home > away ? "home" : "away";
     if (winner !== "tie") { graded += 1; if (cascade.pick === winner) hits += 1; }
     rows.push({ id: `${league}|${item.id}`, league, date: item.date, ud: codes.ud, home: codes.home, away: codes.away, winner, total: home + away, pick: cascade.pick, decider: cascade.decider });

@@ -34,8 +34,9 @@ describe("ordered cascade", () => {
     const vote: any = { entities: [], universalDay: { compound: 7, reduced: 7 }, dayOfMonth: { compound: 7, reduced: 7 }, yearSign: "Horse", monthSign: "Rat",
       reads: { home: { lp: { compound: 6, reduced: 6 }, name: { compound: 7, reduced: 7 }, enemyYear: false, hits: [] }, away: { lp: { compound: 1, reduced: 1 }, name: { compound: 9, reduced: 9 }, enemyYear: false, hits: [] } } };
     const cascade = runCascade(vote, { homeName: "Home", awayName: "Away" });
-    expect(cascade.decider).toBe("day");
-    expect(cascade.pick).toBe("away");
+    expect(cascade.decider).toBe("head");
+    expect(cascade.pick).toBe(cascade.steps.find((step) => step.tier === "head")?.side);
+    expect(cascade.steps.find((step) => step.tier === "day")?.side).toBe("away");
   });
 });
 
@@ -100,5 +101,36 @@ describe("confidence stays honest", () => {
     const split = [agree[0]!, ...Array.from({ length: 6 }, () => ({ side: "away" as const, hold: 0.6, tier: "head" as const }))];
     expect(pickChance(split)).toBeLessThan(0.6);
     expect(pickChance(split)).toBeGreaterThanOrEqual(0.51);
+  });
+});
+
+describe("head-to-head chart leads, then the day read", () => {
+  const num = (n: number) => ({ compound: n, reduced: n });
+  const base = (homeLp: number, awayLp: number, ud: number): any => ({ entities: [], universalDay: num(ud), dayOfMonth: num(ud), yearSign: "Horse", monthSign: "Rat",
+    reads: { home: { lp: num(homeLp), name: num(7), enemyYear: false, hits: [] }, away: { lp: num(awayLp), name: num(9), enemyYear: false, hits: [] } } });
+
+  it("reads the chart before the day and the day never reverses it", () => {
+    const steps = runCascade(base(6, 1, 7), { homeName: "Home", awayName: "Away" }).steps.map((s) => s.tier);
+    expect(steps.indexOf("head")).toBeLessThan(steps.indexOf("day"));
+    for (const item of games) {
+      const c = runCascade(runVotes(item.input), { homeName: item.game.homeTeam, awayName: item.game.awayTeam });
+      const head = c.steps.find((s) => s.tier === "head");
+      if (head?.side && c.decider !== "injury" && c.decider !== "patterns") { expect(c.decider).toBe("head"); expect(c.pick).toBe(head.side); }
+    }
+  });
+
+  it("counts the listed key player as the starter in pro basketball only", () => {
+    const person = (side: string, name: string, lp: number) => ({ side, role: "player", name, lp: num(lp), py: num(lp), pm: num(lp) });
+    const vote = base(5, 5, 8);
+    vote.entities = [person("home", "Home Star", 8), person("away", "Away Star", 4)];
+    const tier = (league?: string) => runCascade(vote, { homeName: "Home", awayName: "Away", league }).steps.find((s) => s.tier === "starter");
+    expect(tier("NFL")?.side).toBe(null);
+    expect(tier("NHL")?.side).toBe(null);
+    expect(tier()?.side).toBe(null);
+    expect(tier("NBA")?.detail).toContain("Home Star");
+    // An undated key player is never replaced by the next dated teammate.
+    vote.entities = [{ side: "home", role: "player", name: "No Date" }, person("home", "Bench", 8), person("away", "Away Star", 4)];
+    expect(tier("NBA")?.side).toBe(null);
+    expect(tier("NBA")?.detail).not.toContain("Bench");
   });
 });

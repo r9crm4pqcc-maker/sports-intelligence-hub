@@ -126,7 +126,7 @@ export type DeskState = {
   ledger?: LedgerRow[];
 };
 
-const ENGINE = 39;
+const ENGINE = 40;
 
 const NFL_WEIGHTS = {
   teamRating: 4,
@@ -529,7 +529,7 @@ export function buildRead(game: ESPNGame, vote: VoteResult | null, homeOuts: str
   let sim: CascadeSim | null = null;
   if (vote) {
     const rated = homeRate != null && awayRate != null && gamesPlayed(game.homeRecord) >= 4 && gamesPlayed(game.awayRecord) >= 4;
-    cascade = runCascade(vote, { homeName: game.homeTeam, awayName: game.awayTeam, neutralSite: game.neutralSite ?? false, injuries, college: /College/.test(game.league), memory, statsEdge: rated ? clamp(homeRate! - awayRate!) : null, kickoffHour: venueLocalHour(game.startTime, game.venueCity, game.venue) });
+    cascade = runCascade(vote, { homeName: game.homeTeam, awayName: game.awayTeam, neutralSite: game.neutralSite ?? false, injuries, college: /College/.test(game.league), league: game.league, memory, statsEdge: rated ? clamp(homeRate! - awayRate!) : null, kickoffHour: venueLocalHour(game.startTime, game.venueCity, game.venue) });
     sim = cachedSim(cascade, `${game.league}|${game.id}`);
     pick = cascade.pick;
     pickName = pick === "home" ? game.homeTeam : game.awayTeam;

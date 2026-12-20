@@ -14,8 +14,8 @@ export const TIER_LABEL: Record<CascadeTier, string> = {
   injury: "7-day positional injury filter",
   college: "Top-two usage scorers",
   patterns: "Pattern memory",
-  day: "Universal Day and team Life Path",
   head: "Head-to-head chart",
+  day: "Universal Day and team Life Path",
   starter: "Starter on the day",
   coach: "Coach on the day",
   chinese: "Chinese signs",
@@ -27,7 +27,7 @@ export const TIER_LABEL: Record<CascadeTier, string> = {
 
 /** Starting hold rate per tier before any results are on file. Order, not size, decides picks. */
 const TIER_FALLBACK: Record<CascadeTier, number> = {
-  injury: 0.55, college: 0.57, patterns: 0.66, day: 0.62, head: 0.6, starter: 0.59, coach: 0.57, chinese: 0.56, founding: 0.55, closing: 0.54, seasoning: 0.53, home: 0.52,
+  injury: 0.55, college: 0.57, patterns: 0.66, head: 0.62, day: 0.6, starter: 0.59, coach: 0.57, chinese: 0.56, founding: 0.55, closing: 0.54, seasoning: 0.53, home: 0.52,
 };
 
 export interface CascadeStep {
@@ -57,6 +57,18 @@ const COACH_ROLES = new Set(["coach", "manager"]);
 
 function person(vote: VoteResult, side: PatternSide, roles: Set<string>): EntityProfile | undefined {
   return vote.entities.find((e) => e.side === side && roles.has(e.role) && e.lp);
+}
+
+/** Pro basketball has no starter position on file: the team's listed key player stands in the starter tier. */
+export function keyPlayerStarts(league?: string | null): boolean {
+  return league === "NBA" || league === "WNBA";
+}
+/** The starter read for a side. A key player only counts when he is the first player listed and is dated; nobody is substituted for him. */
+function starterOf(vote: VoteResult, side: PatternSide, league?: string | null): EntityProfile | undefined {
+  const starter = person(vote, side, STARTER_ROLES);
+  if (starter || !keyPlayerStarts(league)) return starter;
+  const key = vote.entities.find((e) => e.side === side && e.role === "player");
+  return key?.lp ? key : undefined;
 }
 
 function cmp(home: number, away: number): PatternSide | null {
@@ -95,7 +107,7 @@ export function closingHour(kickoffHour: number | null | undefined): number | nu
   return kickoffHour == null || !Number.isFinite(kickoffHour) ? null : clock(kickoffHour + 3);
 }
 
-export function gameCodes(vote: VoteResult, kickoffHour?: number | null): { home: string[]; away: string[]; ud: number | null } {
+export function gameCodes(vote: VoteResult, kickoffHour?: number | null, league?: string | null): { home: string[]; away: string[]; ud: number | null } {
   kickoffHour = solarClosing(vote.solarTiming)?.kickoff ?? kickoffHour;
   const ud = chartKey(vote.universalDay);
   const out = { home: [] as string[], away: [] as string[] };
@@ -110,7 +122,7 @@ export function gameCodes(vote: VoteResult, kickoffHour?: number | null): { home
       if (opp != null && opp !== lp) codes.push(`lp:${lp}|vs-lp:${opp}`);
     }
     if (vote.reads[side].sign) codes.push(`sign:${vote.reads[side].sign}|ud:${ud}`);
-    const starter = person(vote, side, STARTER_ROLES), coach = person(vote, side, COACH_ROLES);
+    const starter = starterOf(vote, side, league), coach = person(vote, side, COACH_ROLES);
     if (starter) codes.push(`starter-lp:${chartKey(starter.lp)}|ud:${ud}`);
     if (coach) codes.push(`coach-lp:${chartKey(coach.lp)}|ud:${ud}`);
   }
@@ -128,6 +140,8 @@ export interface CascadeOptions {
   kickoffHour?: number | null;
   injuries?: { home: PositionInjury[]; away: PositionInjury[] };
   college?: boolean;
+  /** League name; in pro basketball the listed key player is read in the starter tier. */
+  league?: string | null;
   usageLeaders?: { home: string[]; away: string[] };
 }
 
@@ -143,7 +157,12 @@ export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResul
     const side = (h >= 2) !== (a >= 2) ? (h >= 2 ? "away" : "home") : null;
     add("injury", side, `User 7-day filter: ${h} home and ${a} away OL/DB players listed Out. Two or more triggers a fade; the reported 83.3% has not been independently verified.`);
   }
-  // Tier 1 — team Life Path on the Universal Day; an even read goes to the secondary (calendar) day.
+  // Tier 1 — who beats whom on the chart. Read first: on every stored NFL, NBA and NHL game it held at least as well as the day read.
+  {
+    const rel = matchupRel(homeLp, awayLp);
+    add("head", rel > 0 ? "home" : rel < 0 ? "away" : null, homeLp == null || awayLp == null ? "A team has no founding date on file." : rel === 0 ? `${homeLp} against ${awayLp} is even on the chart.` : `${rel > 0 ? homeLp : awayLp} beats ${rel > 0 ? awayLp : homeLp} on the chart: ${names[rel > 0 ? "home" : "away"]}.`);
+  }
+  // Tier 2 — team Life Path on the Universal Day; an even read goes to the secondary (calendar) day.
   {
     const h = dayRel(homeLp, ud), a = dayRel(awayLp, ud);
     let side = cmp(h, a);
@@ -157,14 +176,9 @@ export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResul
     }
     add("day", side, detail);
   }
-  // Tier 2 — who beats whom on the chart.
-  {
-    const rel = matchupRel(homeLp, awayLp);
-    add("head", rel > 0 ? "home" : rel < 0 ? "away" : null, homeLp == null || awayLp == null ? "A team has no founding date on file." : rel === 0 ? `${homeLp} against ${awayLp} is even on the chart.` : `${rel > 0 ? homeLp : awayLp} beats ${rel > 0 ? awayLp : homeLp} on the chart: ${names[rel > 0 ? "home" : "away"]}.`);
-  }
   // Tier 3 — starter, then coach.
   {
-    const s = personOnDay(person(vote, "home", STARTER_ROLES), person(vote, "away", STARTER_ROLES), ud, "starter", names);
+    const s = personOnDay(starterOf(vote, "home", opts.league), starterOf(vote, "away", opts.league), ud, keyPlayerStarts(opts.league) ? "key player" : "starter", names);
     const c = personOnDay(person(vote, "home", COACH_ROLES), person(vote, "away", COACH_ROLES), ud, "coach", names);
     if (opts.college) {
       add("coach", c.side, c.detail);
@@ -246,7 +260,7 @@ export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResul
   }
   add("home", "home", opts.neutralSite ? `Every tier is even. ${names.home} is the listed home side.` : `Every tier is even. ${names.home} is at home.`);
 
-  const codes = gameCodes(vote, solarClosing(vote.solarTiming)?.kickoff ?? opts.kickoffHour);
+  const codes = gameCodes(vote, solarClosing(vote.solarTiming)?.kickoff ?? opts.kickoffHour, opts.league);
   const hits = patternHits(opts.memory, codes.home, codes.away);
   const net = patternNet(hits);
   // Kickoff-window codes only shape confidence; they never join the codes that can lead a pick.
