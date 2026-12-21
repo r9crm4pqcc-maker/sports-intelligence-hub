@@ -4,7 +4,7 @@ import { solarClosing } from "./sports-solar";
 // (real finished games only) can overrule the order only when its strong codes all agree.
 import { jerseyAlchemy, calendarMirror, luckyOnDay, sevenDayInjuryCount, collegeUsageRead, type PositionInjury } from "./sports-final-rules";
 import { sportsNameReading } from "./sports-name-reading";
-import { dayRel, matchupRel, chartKey, relWord } from "./sports-compat-chart";
+import { dayRel, dayPercent, chartRead, matchupRel, chartKey, relWord } from "./sports-compat-chart";
 import { patternHits, patternNet, tierHold, type PatternHit, type PatternMemory, type PatternSide } from "./sports-patterns";
 import { signRelation, type EntityProfile, type Num, type VoteResult } from "./vote-decode";
 
@@ -86,9 +86,9 @@ function personOnDay(home: EntityProfile | undefined, away: EntityProfile | unde
   if (!home || !away) return { side: null, detail: `${(home ?? away)!.name} is dated; the other ${word} has no birthday on file, so this tier is skipped.` };
   const reads: [string, (e: EntityProfile) => Num | undefined][] = [["Life Path", (e) => e.lp], ["Personal Year", (e) => e.py], ["Personal Month", (e) => e.pm]];
   for (const [name, get] of reads) {
-    const h = dayRel(chartKey(get(home)), ud), a = dayRel(chartKey(get(away)), ud);
-    const side = cmp(h, a);
-    if (side) return { side, detail: `${home.name} ${name} ${show(get(home))} is ${relWord(h)} to the day; ${away.name} ${name} ${show(get(away))} is ${relWord(a)}. ${names[side]} takes it.` };
+    const h = chartRead(chartKey(get(home)), ud), a = chartRead(chartKey(get(away)), ud);
+    const side = cmp(h.percent, a.percent);
+    if (side) return { side, detail: `${home.name} ${name} ${show(get(home))} is ${h.word} to the day (${h.percent}%); ${away.name} ${name} ${show(get(away))} is ${a.word} (${a.percent}%). ${names[side]} takes it.` };
   }
   return { side: null, detail: `${home.name} and ${away.name} sit the same on the day.` };
 }
@@ -157,20 +157,22 @@ export function runCascade(vote: VoteResult, opts: CascadeOptions): CascadeResul
     const side = (h >= 2) !== (a >= 2) ? (h >= 2 ? "away" : "home") : null;
     add("injury", side, `User 7-day filter: ${h} home and ${a} away OL/DB players listed Out. Two or more triggers a fade; the reported 83.3% has not been independently verified.`);
   }
-  // Tier 1 — who beats whom on the chart. Read first: on every stored NFL, NBA and NHL game it held at least as well as the day read.
+  // Tier 1 — the two Life Paths against each other on the percentage chart. The chart is mutual for most pairs, so this is often even.
   {
     const rel = matchupRel(homeLp, awayLp);
-    add("head", rel > 0 ? "home" : rel < 0 ? "away" : null, homeLp == null || awayLp == null ? "A team has no founding date on file." : rel === 0 ? `${homeLp} against ${awayLp} is even on the chart.` : `${rel > 0 ? homeLp : awayLp} beats ${rel > 0 ? awayLp : homeLp} on the chart: ${names[rel > 0 ? "home" : "away"]}.`);
+    const hv = chartRead(homeLp, awayLp), av = chartRead(awayLp, homeLp);
+    const pair = `${names.home} ${homeLp} reads ${names.away} ${awayLp} as ${hv.word} (${hv.percent}%); ${names.away} reads back ${av.word} (${av.percent}%).`;
+    add("head", rel > 0 ? "home" : rel < 0 ? "away" : null, homeLp == null || awayLp == null ? "A team has no founding date on file." : rel === 0 ? `${pair} Even, so the next tier decides.` : `${pair} ${names[rel > 0 ? "home" : "away"]} has the edge.`);
   }
   // Tier 2 — team Life Path on the Universal Day; an even read goes to the secondary (calendar) day.
   {
-    const h = dayRel(homeLp, ud), a = dayRel(awayLp, ud);
-    let side = cmp(h, a);
+    const h = chartRead(homeLp, ud), a = chartRead(awayLp, ud);
+    let side = homeLp == null || awayLp == null ? null : cmp(h.percent, a.percent);
     let detail = homeLp == null || awayLp == null
       ? "A team has no founding date on file."
-      : `Universal Day ${ud}. ${names.home} ${show(vote.reads.home.lp)} is ${relWord(h)}; ${names.away} ${show(vote.reads.away.lp)} is ${relWord(a)}.`;
+      : `Universal Day ${ud}. ${names.home} ${show(vote.reads.home.lp)} is ${h.word} (${h.percent}%); ${names.away} ${show(vote.reads.away.lp)} is ${a.word} (${a.percent}%).`;
     if (!side && homeLp != null && awayLp != null) {
-      const h2 = dayRel(homeLp, dom), a2 = dayRel(awayLp, dom);
+      const h2 = dayPercent(homeLp, dom), a2 = dayPercent(awayLp, dom);
       side = cmp(h2, a2);
       detail += side ? ` Even on the day, so the secondary day ${dom} decides: ${names[side]}.` : ` Even on the secondary day ${dom} too.`;
     }
