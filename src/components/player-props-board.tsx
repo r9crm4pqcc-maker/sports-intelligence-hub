@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { UsDateInput } from "@/components/us-date-input";
 import { SportPicker, type SportPickerEntry } from "./sport-picker";
 import { clearESPNGamesCache, fetchESPNGames, type ESPNGame } from "@/lib/espn";
+import { strictBoard, STRICT_BOARD_CAP } from "@/lib/strict-props";
 import { loadAlignedPropsForGames, type ScoredPlayerProp, type RosterAthlete } from "@/lib/player-props";
 import { useSportsCatalog } from "@/lib/sports-catalog";
 import { useSportsTrainingProfile } from "./sports-training";
@@ -41,6 +42,7 @@ export function PlayerPropsBoard({ selectedDate, sports, sportId, onBack, onSpor
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(12);
   const [sideFilter, setSideFilter] = useState<"all" | "Aligned" | "Mixed" | "Caution">("all");
+  const [strict, setStrict] = useState(true);
 
   useEffect(() => {
     if (!league) return;
@@ -89,6 +91,9 @@ export function PlayerPropsBoard({ selectedDate, sports, sportId, onBack, onSpor
     [players, gameFilter, propFilter, query, sideFilter],
   );
   const alignedCount = players.filter((p) => p.alignment === "Aligned").length;
+  const shortBoard = useMemo(() => strictBoard(filtered), [filtered]);
+  const shown = strict ? shortBoard : filtered.slice(0, limit);
+  const leftOff = strict ? filtered.length - shortBoard.length : 0;
 
   if (!sportId) {
     return (
@@ -249,16 +254,31 @@ export function PlayerPropsBoard({ selectedDate, sports, sportId, onBack, onSpor
             </p>
           ) : (
             <>
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-lg font-bold">Most aligned players</h2>
-                <span className="text-xs text-muted-foreground">{filtered.length} players</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-bold">{strict ? `Strict board · top ${STRICT_BOARD_CAP}` : "Full roster"}</h2>
+                <div className="flex gap-2" aria-label="Board mode">
+                  <button type="button" aria-pressed={strict} onClick={() => setStrict(true)} className={`min-h-9 rounded-full border px-3 text-xs font-semibold ${strict ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>Strict board</button>
+                  <button type="button" aria-pressed={!strict} onClick={() => setStrict(false)} className={`min-h-9 rounded-full border px-3 text-xs font-semibold ${!strict ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>Full roster · {filtered.length}</button>
+                </div>
               </div>
-              <section className="grid gap-3 md:grid-cols-2" aria-label="Aligned players">
-                {filtered.slice(0, limit).map((p, i) => (
-                  <PlayerCard key={`${p.league}:${p.gameId}:${p.id}`} player={p} rank={i + 1} />
-                ))}
-              </section>
-              {filtered.length > limit && (
+              {strict && (
+                <p className="text-xs text-muted-foreground">
+                  {league === "NFL"
+                    ? "Only runners, receivers and tight ends who scored or had 3+ red-zone looks in their team's last six games, and whose Life Path, birth day or jersey lines up with today's numbers."
+                    : "Only players whose Life Path, birth day or jersey lines up with today's numbers. Prior-game involvement is not checked for this league."}{" "}
+                  {leftOff > 0 ? `${leftOff} players left off.` : ""} A short list, not a promise.
+                </p>
+              )}
+              {shown.length === 0 ? (
+                <p className="rounded-xl border border-border bg-card py-10 text-center text-muted-foreground">No player passes the strict rules for these filters. Open Full roster to see everyone.</p>
+              ) : (
+                <section className="grid gap-3 md:grid-cols-2" aria-label={strict ? "Strict board players" : "Aligned players"}>
+                  {shown.map((p, i) => (
+                    <PlayerCard key={`${p.league}:${p.gameId}:${p.id}`} player={p} rank={i + 1} />
+                  ))}
+                </section>
+              )}
+              {!strict && filtered.length > limit && (
                 <Button variant="outline" onClick={() => setLimit((n) => n + 12)} className="w-full">
                   Show more players ({filtered.length - limit})
                 </Button>
@@ -345,6 +365,13 @@ function PlayerCard({ player: p, rank }: { player: ScoredPlayerProp; rank: numbe
           <span className="text-xs text-muted-foreground">No role watchlist for this position</span>
         )}
       </div>
+      {p.strict && (p.strict.exact.length > 0 || p.strict.family.length > 0) && (
+        <ul className="mt-3 space-y-1 text-xs" data-testid="strict-reasons">
+          {p.strict.exact.map((line) => <li key={line} className="font-semibold text-primary">● {line}</li>)}
+          {p.strict.family.map((line) => <li key={line} className="text-muted-foreground">○ {line}</li>)}
+          {p.strict.usage && <li className="text-muted-foreground">▸ {p.strict.usage}</li>}
+        </ul>
+      )}
       {p.touchdown && <details className="mt-3 rounded-lg border border-border p-3 text-xs"><summary className="cursor-pointer font-semibold text-primary">Touchdown evidence · {p.touchdown.games} prior team games</summary>
         {p.touchdown.games ? <div className="mt-2 space-y-2">
           <p>{p.touchdown.touchdowns} rushing / receiving TDs · scored in {p.touchdown.scoredGames}/{p.touchdown.games} games · 2+ TDs in {p.touchdown.multiGames}/{p.touchdown.games}. Passing TDs are excluded.</p>

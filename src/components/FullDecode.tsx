@@ -63,6 +63,7 @@ export function computeFullDecode(raw: DecodeEntity[], game: Tri, kickoffHour: n
 export function FullDecode({ title, data, homeName, awayName, verdict, editable = true, part = "all", headToHead, partThreeTitle }: { title: string; data: ReturnType<typeof computeFullDecode>; homeName: string; awayName: string; verdict: string; editable?: boolean; part?: "all" | "game" | DecodeEntity["kind"]; headToHead?: { allTime?: string; season?: string }; partThreeTitle?: string }) {
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState<"team" | "player" | "place" | "more">("team");
   const { ge, reads } = data;
   const gameLines = [`Universal Day: ${show(ge.lp)}`, `Secondary Energy: ${show(ge.secondary)}`,
     `Universal Month: ${show(ge.universalMonth)}`, `Universal Year: ${show(ge.universalYear)}`,
@@ -97,46 +98,109 @@ export function FullDecode({ title, data, homeName, awayName, verdict, editable 
       "", "SYSTEMIC VERDICT", verdict].join("\n");
     navigator.clipboard?.writeText(txt).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
   };
+  type Tab = "team" | "player" | "place" | "more";
+  const alerts = reads.flatMap(x => (x.r?.matrix.today ?? []).map(text => ({ name: x.e.name, text })));
+  const energies: [string, string][] = [["Universal Day", show(ge.lp)], ["Secondary", show(ge.secondary)], ["Universal Month", show(ge.universalMonth)], ["Universal Year", show(ge.universalYear)], ["Chinese Year", ge.yearP], ["Chinese Month", ge.monthP]];
+  const extraLines = gameLines.slice(6);
+  const tabs: [Tab, string, number][] = [["team", "Teams", group("team").length], ["player", "People", group("player").length], ["place", "City & stadium", group("city").length + group("stadium").length], ["more", "More", 0]];
+  const cards = (xs: typeof reads) => {
+    if (xs.length === 0) return <p className="text-muted-foreground">Not in the feed for this game.</p>;
+    const away = xs.filter(x => x.e.side === "away"), home = xs.filter(x => x.e.side === "home"), rest = xs.filter(x => x.e.side === "venue");
+    const column = (list: typeof reads) => <div className="min-w-0 space-y-2">{list.map((x, i) => <EntityCard key={`${x.e.name}:${i}`} entity={x.e} read={x.r} edited={!!(x.e as { edited?: boolean }).edited} />)}</div>;
+    return <div className="space-y-2">
+      {(away.length > 0 || home.length > 0) && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{column(away)}{column(home)}</div>}
+      {rest.length > 0 && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{rest.map((x, i) => <EntityCard key={`${x.e.name}:${i}`} entity={x.e} read={x.r} edited={!!(x.e as { edited?: boolean }).edited} />)}</div>}
+    </div>;
+  };
+  const energyPanel = <div className="space-y-2">
+    {alerts.length > 0 && <div className="space-y-1" role="status" aria-label="Game-day date hits">
+      {alerts.map((a, i) => <p key={i} className={`rounded-md border px-2 py-1.5 font-semibold ${/Fatal|Challenging/.test(a.text) ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-primary/40 bg-primary/10 text-primary"}`}>⚡ {a.name}: {a.text}</p>)}
+    </div>}
+    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">{energies.map(([label, value]) => <Pill key={label} label={label} value={value} />)}</div>
+  </div>;
+  const morePanel = <div className="space-y-2">
+    {extraLines.length > 0 && <Block title="Calendar context" items={extraLines} />}
+    <Block title="Gematria riddles" items={gematriaLines.slice(1)} />
+  </div>;
   return (
-    <div className="mb-4 rounded-lg border border-border">
+    <div className="mb-4 rounded-lg border border-border" data-testid="full-decode">
       {(part==="all" || part==="game") && <div className="flex items-center justify-between gap-2 px-3 py-2 bg-muted/40">
-        <p className="text-[10px] font-bold tracking-[0.18em] text-primary">FULL DECODE · 5 PARTS</p>
+        <p className="text-[10px] font-bold tracking-[0.18em] text-primary">FULL DECODE</p>
         <div className="flex gap-1">{editable && <button onClick={() => setEditing(v => !v)} className="text-[10px] font-bold px-2 py-1 rounded border border-primary text-primary">{editing ? "DONE" : "EDIT DATES"}</button>}
         <button onClick={copy} className="text-[10px] font-bold px-2 py-1 rounded bg-primary text-primary-foreground">{copied ? "COPIED" : "COPY DECODE"}</button></div>
       </div>}
       <div className="p-3 space-y-3 text-[11px]">
         {editing && editable && <DateEditor entities={reads.map(x => x.e)} />}
-        {(part==="all" || part==="game") && <Block title="PART 1 · GAME ENERGIES" items={gameLines} />}
-        {(part==="all" || part==="game") && <Block title="PHASE 2 · GEMATRIA" items={gematriaLines} />}
-        {selected.map(([t, xs]) => (
-          <div key={t}>
-            <p className="text-[10px] font-bold tracking-[0.16em] text-primary mb-1">{t}</p>
-            {xs.length === 0 ? <p className="text-muted-foreground">Not in the feed for this game.</p> :
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {xs.map((x, i) => {
-                  const sourceUrl = x.e.date ? verifiedSourceUrl(x.e.dateSourceUrl) : undefined;
-                  const lineupUrl = verifiedSourceUrl(x.e.lineupSourceUrl);
-                  return <div key={i}>
-                    <Block title={head(x)} items={decodeEntityLines(x.e, x.r)} />
-                    <div className="flex flex-wrap gap-x-3">
-                      {sourceUrl && <a className="mt-1 inline-block text-[10px] text-primary underline" href={sourceUrl} target="_blank" rel="noreferrer">Verify birth-date source</a>}
-                      {lineupUrl && <a className="mt-1 inline-block text-[10px] text-primary underline" href={lineupUrl} target="_blank" rel="noreferrer">
-                        Verify pregame depth chart{ x.e.lineupSourceUpdated ? ` · updated ${x.e.lineupSourceUpdated}` : "" }
-                      </a>}
-                    </div>
-                  </div>;
-                })}
-              </div>}
+        {(part==="all" || part==="game") && energyPanel}
+        {part==="game" && <details><summary className="cursor-pointer text-[10px] font-bold tracking-[0.16em] text-primary">MORE CONTEXT</summary><div className="mt-2">{morePanel}</div></details>}
+        {part==="all" && <>
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Decode sections">
+            {tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" aria-selected={tab===id} onClick={() => setTab(id)} className={`min-h-8 rounded-full border px-3 text-[11px] font-semibold ${tab===id ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>{label}{count ? ` · ${count}` : ""}</button>)}
           </div>
-        ))}
-        {part==="all" && <div className="rounded-md bg-primary/10 border border-primary/30 p-2">
-          <p className="text-[10px] font-bold tracking-[0.16em] text-primary mb-1">SYSTEMIC VERDICT</p>
-          <p className="text-foreground">{verdict}</p>
-
-        </div>}
+          <div role="tabpanel">
+            {tab==="team" && cards(group("team"))}
+            {tab==="player" && cards(group("player"))}
+            {tab==="place" && cards([...group("city"), ...group("stadium")])}
+            {tab==="more" && morePanel}
+          </div>
+          <div className="rounded-md bg-primary/10 border border-primary/30 p-2">
+            <p className="text-[10px] font-bold tracking-[0.16em] text-primary mb-1">SYSTEMIC VERDICT</p>
+            <p className="text-foreground">{verdict}</p>
+          </div>
+        </>}
+        {part!=="all" && part!=="game" && selected.map(([t, xs]) => <div key={t}>
+          <p className="text-[10px] font-bold tracking-[0.16em] text-primary mb-1">{t}</p>
+          {cards(xs)}
+        </div>)}
       </div>
     </div>
   );
+}
+
+function Pill({ label, value }: { label: string; value: string }) {
+  return <div className="min-w-0 rounded-md border border-border bg-muted/30 px-2 py-1">
+    <p className="truncate text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
+    <p className="break-words text-xs font-bold text-foreground">{value}</p>
+  </div>;
+}
+
+const DATE_GROUPS = [["Beneficial", "beneficial"], ["Soulmate", "soulmate"], ["Challenging", "challenging"], ["Fatal Attraction", "fatal"]] as const;
+function EntityCard({ entity: e, read: r, edited }: { entity: DecodeEntity; read: CycleRead | null; edited: boolean }) {
+  const sourceUrl = e.date ? verifiedSourceUrl(e.dateSourceUrl) : undefined;
+  const lineupUrl = verifiedSourceUrl(e.lineupSourceUrl);
+  const side = e.side === "away" ? "AWAY" : e.side === "home" ? "HOME" : e.kind.toUpperCase();
+  const pills: [string, string][] = r ? [["Life Path", show(r.lp)], ["Secondary", show(r.secondary)], ["Year", show(r.py)], ["Month", show(r.pm)], ["Day", show(r.pd)], ["Lucky", String(r.lucky)]] : [];
+  if (r?.hourKnown) pills.push(["Hour", `${r.ph[0]} → ${r.ph[1]} → ${r.ph[2]}`]);
+  if (e.kind === "player" && e.jersey) pills.push(["Jersey", `#${e.jersey}`]);
+  const total = r ? DATE_GROUPS.reduce((n, [, key]) => n + r.matrix[key].length, 0) : 0;
+  return <article className="min-w-0 rounded-md border border-border bg-muted/20 p-2" data-testid="decode-card">
+    <div className="flex items-start justify-between gap-2">
+      <div className="min-w-0">
+        <p className="text-[9px] font-bold tracking-[0.16em] text-primary">{side}{e.role ? ` · ${e.role.toUpperCase()}` : ""}{edited ? " · EDITED" : ""}</p>
+        <p className="break-words text-sm font-bold text-foreground">{e.name}</p>
+        <p className="text-muted-foreground">{r ? `${e.kind === "player" ? "Born" : "Founded"} ${fmtDate(r.date)}` : "Date needed — add a verified birth or founding date"}</p>
+      </div>
+    </div>
+    {r && <>
+      {r.matrix.today.map(t => <p key={t} className={`mt-1.5 rounded border px-1.5 py-1 font-semibold ${/Fatal|Challenging/.test(t) ? "border-destructive/40 text-destructive" : "border-primary/40 text-primary"}`}>⚡ {t}</p>)}
+      <div className="mt-2 grid grid-cols-3 gap-1">{pills.map(([label, value]) => <Pill key={label} label={label} value={value} />)}</div>
+      <p className="mt-2 text-muted-foreground">Chinese year {r.yearP} · month {r.monthP}</p>
+      {e.kind === "team" && <p className="text-muted-foreground">Colors: {e.colors?.map(color => `${color} (${learnedColorLabel(color)})`).join(", ") || "not available"} · logo code {teamLogoColorCodeLabel(e.colors ?? [])}</p>}
+      <details className="mt-2">
+        <summary className="cursor-pointer font-semibold text-primary">Year-round dates · {total}</summary>
+        <div className="mt-1.5 space-y-1.5">
+          {DATE_GROUPS.map(([label, key]) => <div key={key}>
+            <p className="font-bold text-foreground">{label} · {r.matrix[key].length}</p>
+            <p className="text-muted-foreground">{r.matrix[key].join(" · ") || "none"}</p>
+          </div>)}
+        </div>
+      </details>
+    </>}
+    <div className="flex flex-wrap gap-x-3">
+      {sourceUrl && <a className="mt-1 inline-block text-[10px] text-primary underline" href={sourceUrl} target="_blank" rel="noreferrer">Verify birth-date source</a>}
+      {lineupUrl && <a className="mt-1 inline-block text-[10px] text-primary underline" href={lineupUrl} target="_blank" rel="noreferrer">Verify pregame depth chart{e.lineupSourceUpdated ? ` · updated ${e.lineupSourceUpdated}` : ""}</a>}
+    </div>
+  </article>;
 }
 
 function Block({ title, items }: { title: string; items: string[] }) {

@@ -6,6 +6,7 @@ import { runVotes, type VoteInput, type VotePerson } from "./vote-decode";
 import { readEntity, show } from "./full-decode";
 import { resolveSportsOrder } from "./sports-layer-policy";
 import { calendarMirror } from "./sports-final-rules";
+import { strictPropRead, type StrictRead } from "./strict-props";
 
 const SITE = "https://site.api.espn.com/apis/site/v2/sports";
 const cache = new Map<string, { expires: number; athletes: RosterAthlete[] }>();
@@ -17,6 +18,8 @@ export type RosterAthlete = {
 };
 export type ScoredPlayerProp = RosterAthlete & {
   touchdown?: TDDepth;
+  /** Strict short-board read; ranks the board only and never changes the game pick. */
+  strict?: StrictRead;
   score: number; alignment: string; lifePathLabel: string; personalYearLabel: string; personalMonthLabel: string;
   propCalls: string[]; signals: { label: string; delta: number }[];
   input: VoteInput; ageCaution: string | null;
@@ -106,6 +109,8 @@ export async function loadAlignedPropsForGames(league: string, games: ESPNGame[]
         totalScanned++;
         const score = scorePlayerForGameDay(athlete, baseline);
         if (score && history && /^(QB|RB|FB|WR|TE)$/.test(athlete.position)) score.touchdown = touchdownDepth(history.games, athlete.name, athlete.teamId, roster.map(p => p.name), game.startTime, history.unavailable);
+        const born = dateTuple(athlete.dob);
+        if (score && born) score.strict = strictPropRead({ dob: born, game: [year!, month!, day!], position: athlete.position, jersey: athlete.jersey, touchdown: score.touchdown, needsUsage: league === "NFL" });
         if (score) players.push(score); else missing.push(athlete);
         // Let input/scroll events run while full rosters are decoded.
         if (n % 8 === 0) await new Promise(resolve => setTimeout(resolve, 0));
