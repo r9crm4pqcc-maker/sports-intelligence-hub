@@ -108,7 +108,7 @@ export function FullDecode({ title, data, homeName, awayName, verdict, editable 
     const away = xs.filter(x => x.e.side === "away"), home = xs.filter(x => x.e.side === "home"), rest = xs.filter(x => x.e.side === "venue");
     const column = (list: typeof reads) => <div className="min-w-0 space-y-2">{list.map((x, i) => <EntityCard key={`${x.e.name}:${i}`} entity={x.e} read={x.r} edited={!!(x.e as { edited?: boolean }).edited} />)}</div>;
     return <div className="space-y-2">
-      {(away.length > 0 || home.length > 0) && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{column(away)}{column(home)}</div>}
+      {(away.length > 0 || home.length > 0) && <div className={`grid grid-cols-1 gap-2 ${away.length > 0 && home.length > 0 ? "sm:grid-cols-2" : ""}`}>{away.length > 0 && column(away)}{home.length > 0 && column(home)}</div>}
       {rest.length > 0 && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{rest.map((x, i) => <EntityCard key={`${x.e.name}:${i}`} entity={x.e} read={x.r} edited={!!(x.e as { edited?: boolean }).edited} />)}</div>}
     </div>;
   };
@@ -159,7 +159,7 @@ export function FullDecode({ title, data, homeName, awayName, verdict, editable 
 
 function Pill({ label, value }: { label: string; value: string }) {
   return <div className="min-w-0 rounded-md border border-border bg-muted/30 px-2 py-1">
-    <p className="truncate text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
+    <p className="break-words text-[9px] font-bold uppercase leading-tight tracking-wide text-muted-foreground">{label}</p>
     <p className="break-words text-xs font-bold text-foreground">{value}</p>
   </div>;
 }

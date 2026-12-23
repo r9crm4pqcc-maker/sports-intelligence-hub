@@ -34,8 +34,9 @@ describe("ordered cascade", () => {
     const vote: any = { entities: [], universalDay: { compound: 7, reduced: 7 }, dayOfMonth: { compound: 7, reduced: 7 }, yearSign: "Horse", monthSign: "Rat",
       reads: { home: { lp: { compound: 6, reduced: 6 }, name: { compound: 7, reduced: 7 }, enemyYear: false, hits: [] }, away: { lp: { compound: 1, reduced: 1 }, name: { compound: 9, reduced: 9 }, enemyYear: false, hits: [] } } };
     const cascade = runCascade(vote, { homeName: "Home", awayName: "Away" });
-    expect(cascade.decider).toBe("head");
-    expect(cascade.pick).toBe(cascade.steps.find((step) => step.tier === "head")?.side);
+    // On the restored percentage chart 6 and 1 are neutral, so the day is the first tier with a side.
+    expect(cascade.decider).toBe("day");
+    expect(cascade.pick).toBe("away");
     expect(cascade.steps.find((step) => step.tier === "day")?.side).toBe("away");
   });
 });
@@ -48,8 +49,9 @@ describe("sports number chart", () => {
     expect(chartKey({ compound: 28, reduced: 1 })).toBe(28);
     expect(dayRel(1, 7)).toBe(1);
     expect(dayRel(1, 9)).toBe(-1);
-    expect(matchupRel(33, 9)).toBe(1);
-    expect(matchupRel(9, 33)).toBe(-1);
+    // The percentage chart reads 33 and 9 as enemies both ways, so neither side leads.
+    expect(matchupRel(33, 9)).toBe(0);
+    expect(matchupRel(9, 33)).toBe(0);
   });
 });
 

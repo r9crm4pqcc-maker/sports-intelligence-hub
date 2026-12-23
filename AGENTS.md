@@ -68,3 +68,4 @@ use the editor.
 
 - Account-owned lucky-number and solar settings overlay the catalog at read time and must never be persisted into the shared device catalog; fixed hierarchy and completed-game forecasts stay intact. Why: one account’s overrides must not affect another account.
 - Touchdown evidence uses only completed team games strictly before kickoff and separates descriptive frequencies/Poisson illustrations from decode ordering; missing or ambiguous player identities remain unknown. Why: retrospective evidence is not calibrated forward accuracy.
+- The strict player board (src/lib/strict-props.ts) only filters and orders Player Props; it never feeds runVotes or the cascade. Why: prop ranking must not move game picks.
