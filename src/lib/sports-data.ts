@@ -118,7 +118,7 @@ const NFL: Record<string, TeamMeta> = {
 
 // ─── NHL (32) ──────────────────────────────────────────────────────────────
 const NHL: Record<string, TeamMeta> = {
-  "Anaheim Ducks":           { founded: [1993, 3, 1],city: "Anaheim",        cityFounded: [1876, 3, 18], stadium: "Honda Center",        stadiumOpened: [1993, 6, 17] },
+  "Anaheim Ducks":           { founded: [1993, 2, 15],city: "Anaheim",        cityFounded: [1876, 3, 18], stadium: "Honda Center",        stadiumOpened: [1993, 6, 17] },
   "Boston Bruins":           { founded: [1924, 11, 1],city: "Boston",         cityFounded: [1630, 9, 7],  stadium: "TD Garden",           stadiumOpened: [1995, 9, 30] },
   "Buffalo Sabres":          { founded: [1970, 5, 22],city: "Buffalo",        cityFounded: [1832, 4, 20], stadium: "KeyBank Center",      stadiumOpened: [1996, 9, 21] },
   "Calgary Flames":          { founded: [1980, 6, 24], city: "Calgary",        cityFounded: [1894, 1, 1],  stadium: "Scotiabank Saddledome",stadiumOpened: [1983, 10, 15] },
@@ -128,7 +128,7 @@ const NHL: Record<string, TeamMeta> = {
   "Columbus Blue Jackets":   { founded: [1997, 6, 25],city: "Columbus",       cityFounded: [1812, 2, 14], stadium: "Nationwide Arena",    stadiumOpened: [2000, 9, 9] },
   "Dallas Stars":            { founded: [1993, 3, 10], city: "Dallas",         cityFounded: [1856, 2, 2],  stadium: "American Airlines Center",stadiumOpened: [2001, 7, 17] },
   "Detroit Red Wings":       { founded: [1926, 9, 25], city: "Detroit",        cityFounded: [1815, 9, 13], stadium: "Little Caesars Arena",stadiumOpened: [2017, 9, 5] },
-  "Edmonton Oilers":         { founded: [1979, 10, 10],city: "Edmonton",       cityFounded: [1904, 10, 8], stadium: "Rogers Place",        stadiumOpened: [2016, 9, 8] },
+  "Edmonton Oilers":         { founded: [1972, 10, 11],city: "Edmonton",       cityFounded: [1904, 10, 8], stadium: "Rogers Place",        stadiumOpened: [2016, 9, 8] },
   "Florida Panthers":        { founded: [1993, 4, 20], city: "Sunrise",        cityFounded: [1961, 6, 22], stadium: "Amerant Bank Arena",  stadiumOpened: [1998, 10, 3] },
   "Los Angeles Kings":       { founded: [1967, 6, 5], city: "Los Angeles",    cityFounded: [1850, 4, 4],  stadium: "Crypto.com Arena",    stadiumOpened: [1999, 10, 17] },
   "Minnesota Wild":          { founded: [1997, 6, 25],city: "Saint Paul",     cityFounded: [1854, 3, 4],  stadium: "Grand Casino Arena",  stadiumOpened: [2000, 9, 29] },
