@@ -26,11 +26,14 @@ import { Route as SportsPredictionRouteImport } from './routes/sports-prediction
 import { Route as TimingRouteImport } from './routes/timing'
 import { Route as TradingAiRouteImport } from './routes/trading-ai'
 import { Route as VedicRouteImport } from './routes/vedic'
+import { Route as ApiReadTicketRouteImport } from './routes/api/read-ticket'
 import { Route as DatesIndexRouteImport } from './routes/dates.index'
 import { Route as DatesSubRouteImport } from './routes/dates.$sub'
 import { Route as DaySubRouteImport } from './routes/day.$sub'
 import { Route as ApiSportsDataEspnRouteImport } from './routes/api/sports-data/espn'
 import { Route as ApiSportsDataRotowireNhlLineupsRouteImport } from './routes/api/sports-data/rotowire-nhl-lineups'
+import { Route as ApiAvailabilityLeagueDayRouteImport } from './routes/api/availability.$league.$day'
+import { Route as ApiCalendarLeagueDayRouteImport } from './routes/api/calendar.$league.$day'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -117,6 +120,11 @@ const VedicRoute = VedicRouteImport.update({
   path: '/vedic',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiReadTicketRoute = ApiReadTicketRouteImport.update({
+  id: '/api/read-ticket',
+  path: '/api/read-ticket',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DatesIndexRoute = DatesIndexRouteImport.update({
   id: '/dates/',
   path: '/dates/',
@@ -143,6 +151,17 @@ const ApiSportsDataRotowireNhlLineupsRoute =
     path: '/api/sports-data/rotowire-nhl-lineups',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAvailabilityLeagueDayRoute =
+  ApiAvailabilityLeagueDayRouteImport.update({
+    id: '/api/availability/$league/$day',
+    path: '/api/availability/$league/$day',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiCalendarLeagueDayRoute = ApiCalendarLeagueDayRouteImport.update({
+  id: '/api/calendar/$league/$day',
+  path: '/api/calendar/$league/$day',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -162,11 +181,14 @@ export interface FileRoutesByFullPath {
   '/timing': typeof TimingRoute
   '/trading-ai': typeof TradingAiRoute
   '/vedic': typeof VedicRoute
+  '/api/read-ticket': typeof ApiReadTicketRoute
   '/dates/$sub': typeof DatesSubRoute
   '/day/$sub': typeof DaySubRoute
   '/dates/': typeof DatesIndexRoute
   '/api/sports-data/espn': typeof ApiSportsDataEspnRoute
   '/api/sports-data/rotowire-nhl-lineups': typeof ApiSportsDataRotowireNhlLineupsRoute
+  '/api/availability/$league/$day': typeof ApiAvailabilityLeagueDayRoute
+  '/api/calendar/$league/$day': typeof ApiCalendarLeagueDayRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -186,11 +208,14 @@ export interface FileRoutesByTo {
   '/timing': typeof TimingRoute
   '/trading-ai': typeof TradingAiRoute
   '/vedic': typeof VedicRoute
+  '/api/read-ticket': typeof ApiReadTicketRoute
   '/dates/$sub': typeof DatesSubRoute
   '/day/$sub': typeof DaySubRoute
   '/dates': typeof DatesIndexRoute
   '/api/sports-data/espn': typeof ApiSportsDataEspnRoute
   '/api/sports-data/rotowire-nhl-lineups': typeof ApiSportsDataRotowireNhlLineupsRoute
+  '/api/availability/$league/$day': typeof ApiAvailabilityLeagueDayRoute
+  '/api/calendar/$league/$day': typeof ApiCalendarLeagueDayRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -211,11 +236,14 @@ export interface FileRoutesById {
   '/timing': typeof TimingRoute
   '/trading-ai': typeof TradingAiRoute
   '/vedic': typeof VedicRoute
+  '/api/read-ticket': typeof ApiReadTicketRoute
   '/dates/$sub': typeof DatesSubRoute
   '/day/$sub': typeof DaySubRoute
   '/dates/': typeof DatesIndexRoute
   '/api/sports-data/espn': typeof ApiSportsDataEspnRoute
   '/api/sports-data/rotowire-nhl-lineups': typeof ApiSportsDataRotowireNhlLineupsRoute
+  '/api/availability/$league/$day': typeof ApiAvailabilityLeagueDayRoute
+  '/api/calendar/$league/$day': typeof ApiCalendarLeagueDayRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -237,11 +265,14 @@ export interface FileRouteTypes {
     | '/timing'
     | '/trading-ai'
     | '/vedic'
+    | '/api/read-ticket'
     | '/dates/$sub'
     | '/day/$sub'
     | '/dates/'
     | '/api/sports-data/espn'
     | '/api/sports-data/rotowire-nhl-lineups'
+    | '/api/availability/$league/$day'
+    | '/api/calendar/$league/$day'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -261,11 +292,14 @@ export interface FileRouteTypes {
     | '/timing'
     | '/trading-ai'
     | '/vedic'
+    | '/api/read-ticket'
     | '/dates/$sub'
     | '/day/$sub'
     | '/dates'
     | '/api/sports-data/espn'
     | '/api/sports-data/rotowire-nhl-lineups'
+    | '/api/availability/$league/$day'
+    | '/api/calendar/$league/$day'
   id:
     | '__root__'
     | '/'
@@ -285,11 +319,14 @@ export interface FileRouteTypes {
     | '/timing'
     | '/trading-ai'
     | '/vedic'
+    | '/api/read-ticket'
     | '/dates/$sub'
     | '/day/$sub'
     | '/dates/'
     | '/api/sports-data/espn'
     | '/api/sports-data/rotowire-nhl-lineups'
+    | '/api/availability/$league/$day'
+    | '/api/calendar/$league/$day'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -310,11 +347,14 @@ export interface RootRouteChildren {
   TimingRoute: typeof TimingRoute
   TradingAiRoute: typeof TradingAiRoute
   VedicRoute: typeof VedicRoute
+  ApiReadTicketRoute: typeof ApiReadTicketRoute
   DatesSubRoute: typeof DatesSubRoute
   DaySubRoute: typeof DaySubRoute
   DatesIndexRoute: typeof DatesIndexRoute
   ApiSportsDataEspnRoute: typeof ApiSportsDataEspnRoute
   ApiSportsDataRotowireNhlLineupsRoute: typeof ApiSportsDataRotowireNhlLineupsRoute
+  ApiAvailabilityLeagueDayRoute: typeof ApiAvailabilityLeagueDayRoute
+  ApiCalendarLeagueDayRoute: typeof ApiCalendarLeagueDayRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -438,6 +478,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VedicRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/read-ticket': {
+      id: '/api/read-ticket'
+      path: '/api/read-ticket'
+      fullPath: '/api/read-ticket'
+      preLoaderRoute: typeof ApiReadTicketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dates/': {
       id: '/dates/'
       path: '/dates'
@@ -473,6 +520,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSportsDataRotowireNhlLineupsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/availability/$league/$day': {
+      id: '/api/availability/$league/$day'
+      path: '/api/availability/$league/$day'
+      fullPath: '/api/availability/$league/$day'
+      preLoaderRoute: typeof ApiAvailabilityLeagueDayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/calendar/$league/$day': {
+      id: '/api/calendar/$league/$day'
+      path: '/api/calendar/$league/$day'
+      fullPath: '/api/calendar/$league/$day'
+      preLoaderRoute: typeof ApiCalendarLeagueDayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -494,11 +555,14 @@ const rootRouteChildren: RootRouteChildren = {
   TimingRoute: TimingRoute,
   TradingAiRoute: TradingAiRoute,
   VedicRoute: VedicRoute,
+  ApiReadTicketRoute: ApiReadTicketRoute,
   DatesSubRoute: DatesSubRoute,
   DaySubRoute: DaySubRoute,
   DatesIndexRoute: DatesIndexRoute,
   ApiSportsDataEspnRoute: ApiSportsDataEspnRoute,
   ApiSportsDataRotowireNhlLineupsRoute: ApiSportsDataRotowireNhlLineupsRoute,
+  ApiAvailabilityLeagueDayRoute: ApiAvailabilityLeagueDayRoute,
+  ApiCalendarLeagueDayRoute: ApiCalendarLeagueDayRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
