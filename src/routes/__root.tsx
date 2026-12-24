@@ -4,7 +4,6 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
-  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -88,17 +87,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "SportsCode" },
-      { name: "description", content: "Daily sports numerology schedules, matchup decodes, player props, and ticket lab." },
+      { title: "The Sauce" },
+      { name: "description", content: "Sports predictions, million-run simulations and a sports reference database." },
     ],
     links: [
       {
         rel: "stylesheet",
         href: appCss,
-      },
-      {
-        rel: "stylesheet",
-        href: "/code/sport.css",
       },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -131,8 +126,6 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const isSportsCode = pathname === "/" || pathname === "/sports-prediction";
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
@@ -147,15 +140,9 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <TooltipProvider>
         <ClientOnly fallback={<div className="grid min-h-screen place-items-center text-sm text-muted-foreground">Loading…</div>}>
-          {isSportsCode ? (
-            <Outlet />
-          ) : (
-            <SportsDepthProvider>
-              <AppShell>
-                <Outlet />
-              </AppShell>
-            </SportsDepthProvider>
-          )}
+            <SportsDepthProvider><AppShell>
+              <Outlet />
+            </AppShell></SportsDepthProvider>
         </ClientOnly>
         <Toaster />
       </TooltipProvider>
