@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ChevronDown, Flame, Loader2, Search, ShieldAlert, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { UsDateInput } from "@/components/us-date-input";
 import { SportPicker, type SportPickerEntry } from "./sport-picker";
 import { clearESPNGamesCache, fetchESPNGames, type ESPNGame } from "@/lib/espn";
 import { strictBoard, STRICT_BOARD_CAP } from "@/lib/strict-props";
@@ -116,35 +115,9 @@ export function PlayerPropsBoard({ selectedDate, sports, sportId, onBack, onSpor
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5" data-testid="player-props-board">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
-        <div>
-          <Button variant="ghost" size="sm" onClick={onBack} className="mb-2 px-0 text-muted-foreground">
-            <ArrowLeft size={14} /> All sports
-          </Button>
-          <p className="text-xs font-bold uppercase tracking-wide text-primary">{sportId} · Player props</p>
-          <h1 className="mt-1 font-display text-3xl font-bold">Roster alignment</h1>
-          <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-            Every dated player on the slate, ranked by the same order-only decode as the game card. Prop labels are watchlists, not live lines.
-          </p>
-        </div>
-        <Button variant="outline" disabled={loading} onClick={() => { clearESPNGamesCache(); setRevision(v => v + 1); }}>Refresh player reads</Button>
-        <label className="text-xs text-muted-foreground">
-          Game date
-          <UsDateInput
-            value={selectedDate}
-            onChange={(d) => d && onDateChange(d)}
-            label="Player Props game date"
-            className="mt-1 block w-36 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
-          />
-        </label>
-      </header>
-
-      <div className="flex flex-wrap gap-2" aria-label="Player Props sport selector">
-        {sports.map((s) => (
-          <Button key={s.id} size="sm" variant={s.id === sportId ? "default" : "outline"} onClick={() => onSportChange(s.id)} aria-pressed={s.id === sportId}>
-            {s.label}
-          </Button>
-        ))}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <p className="min-w-0 text-sm text-muted-foreground">The strongest player reads for this day. Prop labels are watchlists, not live lines.</p>
+        <Button variant="outline" disabled={loading} onClick={() => { clearESPNGamesCache(); setRevision(v => v + 1); }}>Refresh</Button>
       </div>
 
       <div className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2">
