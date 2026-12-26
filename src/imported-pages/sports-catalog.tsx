@@ -40,10 +40,10 @@ function splitList(value: string): string[] {
 
 function LabelField({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <label className="block min-w-0 text-xs font-medium text-stone-400">
+    <label className="block min-w-0 text-xs font-medium text-muted-foreground">
       <span>{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-[11px] font-normal leading-relaxed text-stone-600">{hint}</span>}
+      {hint && <span className="mt-1 block text-[11px] font-normal leading-relaxed text-muted-foreground">{hint}</span>}
     </label>
   );
 }
@@ -235,7 +235,7 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
             ))}
           </div>
         } />
-        {founding && <p className="mb-4 mt-2 font-mono text-[11px] text-stone-500" data-testid="founding-summary">{records.filter((r) => r.date).length} dated · {records.filter((r) => !r.date).length} missing a verified date · {records.filter((r) => getCatalogDateConflict(r)).length} conflicts</p>}
+        {founding && <p className="mb-4 mt-2 font-mono text-[11px] text-muted-foreground" data-testid="founding-summary">{records.filter((r) => r.date).length} dated · {records.filter((r) => !r.date).length} missing a verified date · {records.filter((r) => getCatalogDateConflict(r)).length} conflicts</p>}
 
         <section aria-label="Catalog summary" className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4" data-testid="catalog-summary">
           {KINDS.map((kind) => (
@@ -243,20 +243,20 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
               aria-pressed={kindFilter === kind}
               className={`flex items-center justify-between bg-card px-4 py-3 text-left transition-colors hover:bg-muted/70 ${kindFilter === kind ? "bg-primary/10" : ""}`}
               data-testid={`summary-${kind}`}>
-              <span className="text-xs text-stone-500">{KIND_LABELS[kind]}</span>
-              <span className="font-mono text-lg font-semibold text-stone-200">{counts[kind]}</span>
+              <span className="text-xs text-muted-foreground">{KIND_LABELS[kind]}</span>
+              <span className="font-mono text-lg font-semibold text-foreground">{counts[kind]}</span>
             </button>
           ))}
         </section>
 
         {notice && <div role="status" className="mb-4 rounded-lg border border-primary/40 bg-primary/10 px-4 py-3 text-sm text-primary" data-testid="catalog-notice">{notice}</div>}
 
-        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(280px,0.78fr)_minmax(0,1.55fr)]">
-          <section aria-label="Catalog records" className="glass-card min-w-0 overflow-hidden rounded-xl">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(340px,1fr)_minmax(0,1.3fr)]">
+          <section aria-label="Catalog records" className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
             <div className="border-b border-border p-4">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-sm font-semibold text-stone-200">Reference records</h2>
-                <span className="font-mono text-[10px] text-stone-600" data-testid="filtered-count">{filtered.length} / {records.length}</span>
+                <h2 className="font-display text-sm font-semibold text-foreground">Reference records</h2>
+                <span className="font-mono text-[10px] text-muted-foreground" data-testid="filtered-count">{filtered.length} / {records.length}</span>
               </div>
               <label className="mt-3 block">
                 <span className="sr-only">Search records</span>
@@ -265,7 +265,7 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
                   data-testid="catalog-search" aria-label="Search records" />
               </label>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <label className="text-[10px] uppercase tracking-wider text-stone-600">
+                <label className="text-xs font-semibold text-muted-foreground">
                   Kind
                   <select value={kindFilter} onChange={(event) => setKindFilter(event.target.value as SportsCatalogKind | "all")}
                     className={fieldBase + " py-2 text-xs normal-case tracking-normal"} data-testid="kind-filter" aria-label="Filter by record kind">
@@ -273,7 +273,7 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
                     {KINDS.map((kind) => <option key={kind} value={kind}>{KIND_LABELS[kind]}</option>)}
                   </select>
                 </label>
-                <label className="text-[10px] uppercase tracking-wider text-stone-600">
+                <label className="text-xs font-semibold text-muted-foreground">
                   Source
                   <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value as typeof sourceFilter)}
                     className={fieldBase + " py-2 text-xs normal-case tracking-normal"} data-testid="source-filter" aria-label="Filter by source">
@@ -282,7 +282,7 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
                     <option value="user">User-created</option>
                   </select>
                 </label>
-                <label className="text-[10px] uppercase tracking-wider text-stone-600">
+                <label className="text-xs font-semibold text-muted-foreground">
                   Sport
                   <select value={sportFilter} onChange={(event) => { setSportFilter(event.target.value); setCompetitionFilter("all"); }}
                     className={fieldBase + " py-2 text-xs normal-case tracking-normal"} data-testid="sport-filter" aria-label="Filter by sport">
@@ -290,7 +290,7 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
                     {sports.map((sport) => <option key={sport} value={sport}>{sport}</option>)}
                   </select>
                 </label>
-                <label className="text-[10px] uppercase tracking-wider text-stone-600">
+                <label className="text-xs font-semibold text-muted-foreground">
                   Competition
                   <select value={competitionFilter} onChange={(event) => setCompetitionFilter(event.target.value)}
                     className={fieldBase + " py-2 text-xs normal-case tracking-normal"} data-testid="competition-filter" aria-label="Filter by competition">
@@ -299,7 +299,7 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
                   </select>
                 </label>
               </div>
-              <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs text-stone-400">
+              <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                 <input type="checkbox" checked={conflictsOnly} onChange={(event) => setConflictsOnly(event.target.checked)}
                   className="accent-primary" data-testid="conflicts-filter" />
                 Show unresolved source dates
@@ -319,8 +319,8 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
                 return (
                   <div key={kind} className="mb-3" data-testid={`record-group-${kind}`}>
                     <div className="flex items-center justify-between px-2 pb-1.5 pt-2">
-                      <h3 className="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-600">{KIND_LABELS[kind]}</h3>
-                      <span className="font-mono text-[10px] text-stone-700">{group.length}</span>
+                      <h3 className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{KIND_LABELS[kind]}</h3>
+                      <span className="font-mono text-[10px] text-muted-foreground">{group.length}</span>
                     </div>
                     <ul className="space-y-1">
                       {group.map((record) => {
@@ -329,12 +329,12 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
                         return (
                           <li key={record.id}>
                             <button type="button" onClick={() => beginEdit(record)}
-                              className={`flex w-full min-w-0 items-center gap-3 rounded-lg border px-2.5 py-2.5 text-left transition-colors ${active ? "border-primary/50 bg-primary/10" : "border-transparent hover:border-border hover:bg-muted/50"}`}
+                              className={`flex w-full min-w-0 items-center gap-3 rounded-lg border px-2.5 py-2.5 text-left transition-colors ${active ? "border-primary/50 bg-primary/10" : "border-border bg-card hover:border-primary/40 hover:bg-muted/50"}`}
                               data-testid={`record-row-${record.id}`} aria-current={active ? "true" : undefined}>
                               <RecordMark kind={record.kind} />
                               <span className="min-w-0 flex-1">
-                                <span className="block truncate text-sm font-medium text-stone-200">{record.name}</span>
-                                <span className="mt-0.5 block truncate text-[10px] text-stone-600">
+                                <span className="block truncate text-sm font-medium text-foreground">{record.name}</span>
+                                <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
                                   {<span className={record.date ? "font-mono text-primary" : "text-destructive/80"}>{displayDate(record.date) || "No date"} · </span>}
                                    {[record.sport, record.competition].filter(Boolean).join(" · ") || (record.kind === "person" ? record.roles.join(", ") : record.kind)}
                                   {record.source === "built-in" ? " · Built-in" : " · User"}
@@ -351,8 +351,8 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
               })}
               {filtered.length === 0 && (
                 <div className="px-4 py-10 text-center" data-testid="catalog-empty-state">
-                  <p className="font-display text-sm font-medium text-stone-300">No matching records</p>
-                  <p className="mt-1 text-xs text-stone-600">Adjust your filters or add a new reference record.</p>
+                  <p className="font-display text-sm font-medium text-foreground">No matching records</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Adjust your filters or add a new reference record.</p>
                   <button type="button" className={`${subtleButton} mt-4`} onClick={() => { setQuery(""); setKindFilter("all"); setSourceFilter("all"); setSportFilter("all"); setCompetitionFilter("all"); setConflictsOnly(false); setDateFilter("all"); }} data-testid="clear-filters-button">Clear filters</button>
                 </div>
               )}
@@ -367,14 +367,14 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
                     <RecordMark kind={selected.kind} />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-display truncate text-xl font-semibold text-stone-100" data-testid="editor-heading">
+                        <h2 className="font-display truncate text-xl font-semibold text-foreground" data-testid="editor-heading">
                           {isCreating ? `New ${selected.kind}` : selected.name || "Untitled record"}
                         </h2>
                         <span className="rounded border border-border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-muted-foreground" data-testid="record-source">
                           {isCreating ? "User record" : selected.source === "built-in" ? (selected.edited ? "Built-in · edited" : "Built-in") : "User record"}
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] text-stone-600">{isCreating ? "Add canonical details for Learned Code." : `Record ID · ${selected.id}`}</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">{isCreating ? "Add canonical details for Learned Code." : `Record ID · ${selected.id}`}</p>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -482,10 +482,10 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
                   {selected.kind === "person" && (
                     <>
                       <fieldset className="min-w-0 rounded-lg border border-border p-3 sm:col-span-2">
-                        <legend className="px-1 text-xs font-medium text-stone-400">Person roles</legend>
+                        <legend className="px-1 text-xs font-medium text-muted-foreground">Person roles</legend>
                         <div className="flex flex-wrap gap-x-4 gap-y-2">
                           {ROLES.map((role) => (
-                            <label key={role} className="flex cursor-pointer items-center gap-2 text-xs capitalize text-stone-400">
+                            <label key={role} className="flex cursor-pointer items-center gap-2 text-xs capitalize text-muted-foreground">
                               <input type="checkbox" checked={selected.roles.includes(role)}
                                 onChange={(event) => updateDraft({ roles: event.target.checked ? [...selected.roles, role] : selected.roles.filter((item) => item !== role) })}
                                 className="accent-primary" data-testid={`person-role-${role}`} />
@@ -499,17 +499,17 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
                           className={fieldBase} placeholder="Number or identifier" data-testid="record-jersey-input" />
                       </LabelField>
                       <fieldset className="min-w-0 rounded-lg border border-border p-3">
-                        <legend className="px-1 text-xs font-medium text-stone-400">Teams</legend>
+                        <legend className="px-1 text-xs font-medium text-muted-foreground">Teams</legend>
                         <div className="max-h-40 space-y-2 overflow-y-auto">
                           {teams.map((team) => (
-                            <label key={team.id} className="flex cursor-pointer items-center gap-2 text-xs text-stone-400">
+                            <label key={team.id} className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                               <input type="checkbox" checked={selected.teamIds.includes(team.id)}
                                 onChange={(event) => updateDraft({ teamIds: event.target.checked ? [...selected.teamIds, team.id] : selected.teamIds.filter((id) => id !== team.id) })}
                                 className="accent-primary" data-testid={`person-team-${team.id}`} />
                               <span className="truncate">{team.name}</span>
                             </label>
                           ))}
-                          {teams.length === 0 && <p className="text-xs text-stone-600">Create a team record to link it here.</p>}
+                          {teams.length === 0 && <p className="text-xs text-muted-foreground">Create a team record to link it here.</p>}
                         </div>
                       </fieldset>
                     </>
@@ -517,7 +517,7 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
                 </div>
 
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-                  <p className="text-[11px] text-stone-600" data-testid="editor-source-note">
+                  <p className="text-[11px] text-muted-foreground" data-testid="editor-source-note">
                     {selected.source === "built-in" ? "Edits override the built-in reference. You can restore the original at any time." : "User-created records are protected while other records reference them."}
                   </p>
                   <button type="submit" className={accentButton} data-testid="save-record-button">
@@ -528,8 +528,8 @@ export default function SportsCatalogPage({ eyebrow = "Sports AI · Reference wo
             ) : (
               <div className="flex min-h-[360px] flex-col items-center justify-center px-6 py-12 text-center" data-testid="catalog-editor-empty">
                 <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-primary/40 bg-primary/10 font-mono text-sm text-primary">REF</div>
-                <h2 className="font-display text-lg font-semibold text-stone-200">Choose a record to inspect</h2>
-                <p className="mt-2 max-w-sm text-sm leading-relaxed text-stone-600">Search the canonical catalog, resolve a source-date conflict, or create a new team, person, city, or stadium.</p>
+                <h2 className="font-display text-lg font-semibold text-foreground">Choose a record to inspect</h2>
+                <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">Search the canonical catalog, resolve a source-date conflict, or create a new team, person, city, or stadium.</p>
                 <button type="button" className={`${accentButton} mt-5`} onClick={() => beginCreate("team")} data-testid="empty-create-team-button">Add a team</button>
               </div>
             )}
